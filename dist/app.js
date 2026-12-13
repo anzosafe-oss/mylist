@@ -27,7 +27,7 @@ async function loadData(force=false){if(!user)return;fetching=true;try{
  }catch(e){synced=false;status(navigator.onLine?'Conexiune întreruptă':'Fără conexiune');if(force)throw e}finally{fetching=false}}
 function authScreen(message='Acces pentru persoanele invitate.'){document.body.dataset.view='auth';document.querySelector('.presence').innerHTML='';$('main').hidden=true;$('loginPanel').hidden=false;$('loginMessage').textContent=message}
 async function login(e){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;$('loginMessage').textContent='Se conectează…';try{const r=await sb.auth.signInWithPassword({email:$('loginEmail').value.trim(),password:$('loginPassword').value});if(r.error)throw r.error;$('loginPassword').value='';}catch(e){$('loginMessage').textContent=e.code==='invalid_credentials'?'E-mail sau parolă incorectă.':e.code==='email_not_confirmed'?'Adresa de e-mail nu este confirmată.':'Conectarea nu a reușit. Verifică datele și conexiunea.'}finally{b.disabled=false}}
-async function startSession(session){if(!session){MyListPush.clear();passwordMode=false;$('passwordPanel').hidden=true;user=null;lists=[];items=[];members=[];accounts=[];profiles=[];profileDraft=null;clearInterval(poll);if(channel){sb.removeChannel(channel);channel=null}authScreen();return}user=session.user;restoreRefreshState();try{const r=await sb.rpc('mylist_action',{op:'accept',p:{}});if(r.error)throw r.error;$('loginPanel').hidden=true;$('main').hidden=false;await load(true);clearInterval(poll);poll=setInterval(()=>{if(document.visibilityState==='visible'&&!busy)load()},3000);startPresence();MyListPush.init();if(passwordSetupRequired||!ownProfile().alias?.trim())showPasswordSetup()}catch(e){authScreen(e.message||'Acces indisponibil')}}
+async function startSession(session){if(!session){MyListPush.clear();passwordMode=false;$('passwordPanel').hidden=true;user=null;lists=[];items=[];members=[];accounts=[];profiles=[];profileDraft=null;clearInterval(poll);if(channel){sb.removeChannel(channel);channel=null}authScreen();return}user=session.user;restoreRefreshState();try{const r=await sb.rpc('mylist_action',{op:'accept',p:{}});if(r.error)throw r.error;$('loginPanel').hidden=true;$('main').hidden=false;await load(true);clearInterval(poll);poll=setInterval(()=>{if(document.visibilityState==='visible'&&!busy)load()},3000);startPresence();MyListPush.init();checkVersion();if(passwordSetupRequired||!ownProfile().alias?.trim())showPasswordSetup()}catch(e){authScreen(e.message||'Acces indisponibil')}}
 async function logout(){await MyListPush.logout();passwordSetupRequired=false;try{sessionStorage.removeItem('mylist-password-setup')}catch{}await sb.auth.signOut({scope:'local'});await startSession(null)}
 function setView(v){view=v;render();if(v==='settings')MyListPush.refresh()}function selectList(id){selected=id;view='lists';render();startPresence()}
 function setScope(v){scope=v;render()}
@@ -157,7 +157,7 @@ function confirmRemoveAccount(uid){
  const button=form.querySelector('.actions .primary');button.textContent='Șterge din MyList';button.classList.add('danger-confirm');button.disabled=true;
 }
 
-function renderSettings(){$('settingsPanel').innerHTML=`<h2>Setări</h2><div class="settings-section"><h3>Cont</h3><p class="account-email">${esc(user.email)} · ${me()?.is_admin?'Administrator MyList':families.some(f=>f.admin_id===user.id)?'Administrator de familie':'Membru'}</p><div class="data-actions"><button class="outline" onclick="showPasswordSetup(true)">Schimbă parola</button><button class="outline" onclick="logout()">Deconectare</button></div></div>${profileSettings()}<div class="settings-section"><h3>Afișare</h3><label class="setting-row">Temă<select aria-label="Temă" onchange="setTheme(this.value)">${[['light','Luminos'],['dark','Întunecat'],['system','Sistem']].map(([v,n])=>`<option value="${v}" ${themePreference===v?'selected':''}>${n}</option>`).join('')}</select></label><label class="setting-row"><span>Arată produsele cumpărate</span><input type="checkbox" ${!hideDone?'checked':''} onchange="hideDone=!this.checked"></label></div>${MyListPush.settings()}${familySettings()}<div class="settings-section"><h3>Date și salvare</h3><p>Listele sunt salvate în contul tău. Cele partajate se actualizează automat, la câteva secunde.</p><div class="data-actions"><button class="outline" onclick="exportLists()">Exportă listele</button><button class="outline" onclick="$('importLists').click()">Importă liste</button></div><input id="importLists" type="file" accept="application/json" hidden onchange="importLists(this)"></div><p class="settings-caption">MyList v2.3.5</p>`}
+function renderSettings(){$('settingsPanel').innerHTML=`<h2>Setări</h2><div class="settings-section"><h3>Cont</h3><p class="account-email">${esc(user.email)} · ${me()?.is_admin?'Administrator MyList':families.some(f=>f.admin_id===user.id)?'Administrator de familie':'Membru'}</p><div class="data-actions"><button class="outline" onclick="showPasswordSetup(true)">Schimbă parola</button><button class="outline" onclick="logout()">Deconectare</button></div></div>${profileSettings()}<div class="settings-section"><h3>Afișare</h3><label class="setting-row">Temă<select aria-label="Temă" onchange="setTheme(this.value)">${[['light','Luminos'],['dark','Întunecat'],['system','Sistem']].map(([v,n])=>`<option value="${v}" ${themePreference===v?'selected':''}>${n}</option>`).join('')}</select></label><label class="setting-row"><span>Arată produsele cumpărate</span><input type="checkbox" ${!hideDone?'checked':''} onchange="hideDone=!this.checked"></label></div>${MyListPush.settings()}${familySettings()}<div class="settings-section"><h3>Date și salvare</h3><p>Listele sunt salvate în contul tău. Cele partajate se actualizează automat, la câteva secunde.</p><div class="data-actions"><button class="outline" onclick="exportLists()">Exportă listele</button><button class="outline" onclick="$('importLists').click()">Importă liste</button></div><input id="importLists" type="file" accept="application/json" hidden onchange="importLists(this)"></div><div class="settings-section"><h3>Actualizare MyList</h3><p id="updateStatus" role="status">${esc(versionStatus)}</p><div class="data-actions"><button class="outline" onclick="checkVersion(true)">Verifică actualizările</button><button id="applyUpdate" class="primary refresh-button" onclick="refreshData()" ${latestVersion?'':'hidden'}>Actualizează aplicația</button></div></div><p class="settings-caption">MyList v2.3.6</p>`}
 async function invite(e){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{const {data,error}=await sb.functions.invoke('mylist-invite',{body:{email:$('inviteEmail').value.trim()}});if(error){let msg='Invitația nu a fost trimisă';try{msg=(await error.context.json()).error||msg}catch{}throw Error(msg)}toast('Invitație trimisă pe e-mail',true);await load(true)}catch(e){handleError(e)}finally{b.disabled=false}}
 async function cancelInvite(email){try{await action('cancel_invite',{email});toast('Invitația a fost retrasă')}catch(e){handleError(e)}}
 function exportLists(){const data={app:'MyList',version:2,lists:lists.map(l=>({...l,items:listItems(l.id)}))};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='MyList-export.json';a.click();URL.revokeObjectURL(a.href)}
@@ -259,22 +259,55 @@ sb.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){pass
 function listIcon(l){const name=l.name.toLowerCase();const key=l.store||(/lidl/.test(name)?'lidl':/kaufl/.test(name)?'kaufland':/penny/.test(name)?'penny':/atac|auchan/.test(name)?'atac':/doi pa|2 pa/.test(name)?'doi':/pia/.test(name)?'market':/drume/.test(name)?'hike':'custom');const marks={atac:'ATAC',lidl:'LIDL',kaufland:'K',penny:'PENNY',doi:'La Doi<br>Pași',market:'<svg viewBox="0 0 24 24"><path d="M3 10h18l-2-6H5zM5 10v10h14V10M9 20v-6h6v6M3 10c0 3 3 3 4 0 1 3 4 3 5 0 1 3 4 3 5 0 1 3 4 3 4 0"/></svg>',hike:'<svg viewBox="0 0 24 24"><path d="m2 20 7-15 4 8 3-5 6 12zM7 10l2 2 2-2M13 14l3 2 2-2"/></svg>'};return `<span class="store-mark mark-${key}">${marks[key]||esc(l.name.trim().charAt(0).toLocaleUpperCase('ro'))}</span>`}
 let refreshing=false,pullStart=null,pullDistance=0,pullTracking=false;
 
-const APP_VERSION='2.3.5';
+const APP_VERSION='2.3.6';
 function newerAppVersion(version){if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;const a=version.split('.').map(Number),b=APP_VERSION.split('.').map(Number);for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}
 function restoreRefreshState(){try{const raw=sessionStorage.getItem('mylist-refresh-state');sessionStorage.removeItem('mylist-refresh-state');if(!raw)return;const state=JSON.parse(raw);if(state.userId!==user.id||Date.now()-state.savedAt>120000)return;if(['lists','history','settings'].includes(state.view))view=state.view;if(typeof state.selected==='string')selected=state.selected;hideDone=!!state.hideDone}catch{}}
-async function updateAppIfAvailable(){
+let latestVersion=null,versionRequest=null,lastVersionCheck=0,versionStatus='Se verifică versiunea…';
+function showVersion(message){
+ versionStatus=message;
+ $('updateNotice').hidden=!latestVersion;
+ $('updateText').textContent=latestVersion?'MyList v'+latestVersion+' este disponibil.':'';
+ if($('updateStatus'))$('updateStatus').textContent=message;
+ if($('applyUpdate'))$('applyUpdate').hidden=!latestVersion;
+}
+async function requestVersion(){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5000);
  try{
   const url=new URL(location.href);url.hash='';url.searchParams.set('_updateCheck',Date.now());
   const response=await fetch(url.href,{cache:'no-store',signal:controller.signal});
-  if(!response.ok)return false;
+  if(!response.ok)throw Error();
   const html=new DOMParser().parseFromString(await response.text(),'text/html'),script=[...html.scripts].find(s=>{try{return new URL(s.getAttribute('src')||'',url).pathname.endsWith('/app.js')}catch{return false}});
   const version=script?new URL(script.getAttribute('src'),url).searchParams.get('v'):null;
-  if(!newerAppVersion(version))return false;
+  if(!/^\d+\.\d+\.\d+$/.test(version||''))throw Error();
+  latestVersion=newerAppVersion(version)?version:null;
+  showVersion(latestVersion?'MyList v'+version+' este disponibil.':'Aplicația este la zi · v'+APP_VERSION);
+  return latestVersion;
+ }catch{showVersion('Nu am putut verifica versiunea. Încearcă din nou.');return null}
+ finally{clearTimeout(timeout)}
+}
+function checkVersion(force=false){
+ if(!user||passwordMode||location.hash||$('main').hidden)return;
+ if(versionRequest)return versionRequest;
+ if(!force&&Date.now()-lastVersionCheck<60000)return;
+ lastVersionCheck=Date.now();
+ showVersion('Se verifică versiunea…');
+ versionRequest=requestVersion().finally(()=>{versionRequest=null});
+ return versionRequest;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVersion()});
+window.addEventListener('online',()=>checkVersion(true));
+setInterval(()=>{if(!document.hidden)checkVersion()},300000);
+async function updateAppIfAvailable(){
+ const uid=user.id,version=await checkVersion(true);
+ if(!user||uid!==user.id||busy||profileSaving||modal.open||passwordMode||$('main').hidden)return true;
+ if(!version){
+  if(latestVersion){toast(versionStatus);return true}
+  return false;
+ }
+ if((profileDraft||$('quick').value.trim()||$('quickAmount').value!=='1')&&!confirm('Ai modificări nesalvate. Renunți la ele și actualizezi aplicația?'))return true;
   try{sessionStorage.setItem('mylist-refresh-state',JSON.stringify({userId:user.id,view,selected,hideDone,savedAt:Date.now()}))}catch{}
   const target=new URL(location.href);target.searchParams.set('_app',version);target.searchParams.set('_reload',Date.now());target.searchParams.delete('_updateCheck');
   $('refreshIndicator').textContent='Se încarcă noua versiune…';location.replace(target.href);return true;
- }catch{return false}finally{clearTimeout(timeout)}
 }
 
 async function refreshData(){
