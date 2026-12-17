@@ -31,6 +31,10 @@ async function startSession(session){if(!session){MyListPush.clear();passwordMod
 async function logout(){await MyListPush.logout();passwordSetupRequired=false;try{sessionStorage.removeItem('mylist-password-setup')}catch{}await sb.auth.signOut({scope:'local'});await startSession(null)}
 function setView(v){view=v;render();if(v==='settings')MyListPush.refresh()}function selectList(id){selected=id;view='lists';render();startPresence()}
 function setScope(v){scope=v;render()}
+function authorDots(item,list){
+ if(!shared(list)||!item.added_by)return null;
+ return profiles.find(p=>p.user_id===item.added_by)||null;
+}
 function render(){reorderGesture?.cancel();if(passwordMode)return;
  if(!user)return;document.body.dataset.view=view;document.body.dataset.order='manual';$('main').hidden=false;
  document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
@@ -44,7 +48,7 @@ function render(){reorderGesture?.cancel();if(passwordMode)return;
  const l=current();$('listTitle').textContent=l?.name||'Nicio listă activă';$('listSubtitle').textContent='';$('listVisibility').innerHTML=l?listVisibilityIcon(l):'';
  $('syncStatus').style.display=l?'':'none';document.querySelector('.panel-head .list-menu').style.display=l?'':'none';document.querySelector('.add').style.display=l?'flex':'none';$('filters').innerHTML='';
  const rows=l?listItems(l.id):[];const ordered=[...rows.filter(i=>!i.done),...(hideDone?[]:rows.filter(i=>i.done))];
- $('items').innerHTML=ordered.map(i=>`<div class="item ${i.done?'done':''}" data-id="${i.id}" ${i.done?`onpointerdown="startPurchasedSwipe(event,'${i.id}')"`:''}>${i.done?`<button type="button" class="item-delete" aria-label="Șterge ${esc(i.name)} din listă" title="Șterge produsul cumpărat" onclick="removeBoughtItem('${i.id}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg></button>`:`<button class="drag-handle" aria-label="Mută ${esc(i.name)}" onpointerdown="startReorder(event,'${i.id}')" onkeydown="reorderKey(event,'${i.id}')">⠿</button>`}<button class="check ${i.done?'done':''}" aria-label="${i.done?'Debifează':'Cumpărat'} ${esc(i.name)}" onclick="toggleItem('${i.id}')">${i.done?'✓':''}</button><div class="item-info" role="button" tabindex="0" onclick="editItem('${i.id}')" onkeydown="if(event.key==='Enter')editItem('${i.id}')"><b>${esc(i.name)}</b>${i.important?'<span class="priority">Important</span>':''}</div><button class="qty" aria-label="Modifică cantitatea pentru ${esc(i.name)}" onclick="editItem('${i.id}',true)">${formatQty(i)}</button></div>`).join('')||'<div class="empty">Niciun produs aici, deocamdată.</div>';
+ $('items').innerHTML=ordered.map(i=>{const author=authorDots(i,l);return `<div class="item ${i.done?'done':''}" data-id="${i.id}" ${i.done?`onpointerdown="startPurchasedSwipe(event,'${i.id}')"`:''}>${i.done?`<button type="button" class="item-delete" aria-label="Șterge ${esc(i.name)} din listă" title="Șterge produsul cumpărat" onclick="removeBoughtItem('${i.id}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg></button>`:`<button class="drag-handle${author?' author-dots avatar-'+avatarColor(author.color):''}" ${author?.alias?`title="Adăugat de ${esc(author.alias)}"`:''} aria-label="Mută ${esc(i.name)}${author?.alias?' · Adăugat de '+esc(author.alias):''}"  onpointerdown="startReorder(event,'${i.id}')" onkeydown="reorderKey(event,'${i.id}')">${author?'<i></i>'.repeat(6):'⠿'}</button>`}<button class="check ${i.done?'done':''}" aria-label="${i.done?'Debifează':'Cumpărat'} ${esc(i.name)}" onclick="toggleItem('${i.id}')">${i.done?'✓':''}</button><div class="item-info" role="button" tabindex="0" onclick="editItem('${i.id}')" onkeydown="if(event.key==='Enter')editItem('${i.id}')"><b>${esc(i.name)}</b>${i.important?'<span class="priority">Important</span>':''}</div><button class="qty" aria-label="Modifică cantitatea pentru ${esc(i.name)}" onclick="editItem('${i.id}',true)">${formatQty(i)}</button></div>`}).join('')||'<div class="empty">Niciun produs aici, deocamdată.</div>';
  const n=rows.filter(i=>i.done).length;$('progressText').innerHTML=rows.length?`<span class="live-progress"><i style="width:${n/rows.length*100}%"></i></span><span>${n} din ${rows.length} cumpărate</span>`:'';status(synced?'Sincronizat':'Se conectează…');startPresence();
 }
 function formatQty(i){return esc(Number(i.quantity).toLocaleString('ro-RO')+' '+i.unit)}
@@ -157,7 +161,7 @@ function confirmRemoveAccount(uid){
  const button=form.querySelector('.actions .primary');button.textContent='Șterge din MyList';button.classList.add('danger-confirm');button.disabled=true;
 }
 
-function renderSettings(){$('settingsPanel').innerHTML=`<h2>Setări</h2><div class="settings-section"><h3>Cont</h3><p class="account-email">${esc(user.email)} · ${me()?.is_admin?'Administrator MyList':families.some(f=>f.admin_id===user.id)?'Administrator de familie':'Membru'}</p><div class="data-actions"><button class="outline" onclick="showPasswordSetup(true)">Schimbă parola</button><button class="outline" onclick="logout()">Deconectare</button></div></div>${profileSettings()}<div class="settings-section"><h3>Afișare</h3><label class="setting-row">Temă<select aria-label="Temă" onchange="setTheme(this.value)">${[['light','Luminos'],['dark','Întunecat'],['system','Sistem']].map(([v,n])=>`<option value="${v}" ${themePreference===v?'selected':''}>${n}</option>`).join('')}</select></label><label class="setting-row"><span>Arată produsele cumpărate</span><input type="checkbox" ${!hideDone?'checked':''} onchange="hideDone=!this.checked"></label></div>${MyListPush.settings()}${familySettings()}<div class="settings-section"><h3>Date și salvare</h3><p>Listele sunt salvate în contul tău. Cele partajate se actualizează automat, la câteva secunde.</p><div class="data-actions"><button class="outline" onclick="exportLists()">Exportă listele</button><button class="outline" onclick="$('importLists').click()">Importă liste</button></div><input id="importLists" type="file" accept="application/json" hidden onchange="importLists(this)"></div><div class="settings-section"><h3>Actualizare MyList</h3><p id="updateStatus" role="status">${esc(versionStatus)}</p><div class="data-actions"><button class="outline" onclick="checkVersion(true)">Verifică actualizările</button><button id="applyUpdate" class="primary refresh-button" onclick="refreshData()" ${latestVersion?'':'hidden'}>Actualizează aplicația</button></div></div><p class="settings-caption">MyList v2.3.6</p>`}
+function renderSettings(){$('settingsPanel').innerHTML=`<h2>Setări</h2><div class="settings-section"><h3>Cont</h3><p class="account-email">${esc(user.email)} · ${me()?.is_admin?'Administrator MyList':families.some(f=>f.admin_id===user.id)?'Administrator de familie':'Membru'}</p><div class="data-actions"><button class="outline" onclick="showPasswordSetup(true)">Schimbă parola</button><button class="outline" onclick="logout()">Deconectare</button></div></div>${profileSettings()}<div class="settings-section"><h3>Afișare</h3><label class="setting-row">Temă<select aria-label="Temă" onchange="setTheme(this.value)">${[['light','Luminos'],['dark','Întunecat'],['system','Sistem']].map(([v,n])=>`<option value="${v}" ${themePreference===v?'selected':''}>${n}</option>`).join('')}</select></label><label class="setting-row"><span>Arată produsele cumpărate</span><input type="checkbox" ${!hideDone?'checked':''} onchange="hideDone=!this.checked"></label></div>${MyListPush.settings()}${familySettings()}<div class="settings-section"><h3>Date și salvare</h3><p>Listele sunt salvate în contul tău. Cele partajate se actualizează automat, la câteva secunde.</p><div class="data-actions"><button class="outline" onclick="exportLists()">Exportă listele</button><button class="outline" onclick="$('importLists').click()">Importă liste</button></div><input id="importLists" type="file" accept="application/json" hidden onchange="importLists(this)"></div><div class="settings-section"><h3>Actualizare MyList</h3><p id="updateStatus" role="status">${esc(versionStatus)}</p><div class="data-actions"><button class="outline" onclick="checkVersion(true)">Verifică actualizările</button><button id="applyUpdate" class="primary refresh-button" onclick="refreshData()" ${latestVersion?'':'hidden'}>Actualizează aplicația</button></div></div><p class="settings-caption">MyList v2.4.0</p>`}
 async function invite(e){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{const {data,error}=await sb.functions.invoke('mylist-invite',{body:{email:$('inviteEmail').value.trim()}});if(error){let msg='Invitația nu a fost trimisă';try{msg=(await error.context.json()).error||msg}catch{}throw Error(msg)}toast('Invitație trimisă pe e-mail',true);await load(true)}catch(e){handleError(e)}finally{b.disabled=false}}
 async function cancelInvite(email){try{await action('cancel_invite',{email});toast('Invitația a fost retrasă')}catch(e){handleError(e)}}
 function exportLists(){const data={app:'MyList',version:2,lists:lists.map(l=>({...l,items:listItems(l.id)}))};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='MyList-export.json';a.click();URL.revokeObjectURL(a.href)}
@@ -170,26 +174,34 @@ function startReorder(e,id){
  if(e.button!==0||e.isPrimary===false||busy||reorderGesture||!items.some(i=>i.id===id&&!i.done))return;
  e.preventDefault();
  const handle=e.currentTarget,row=handle.closest('.item'),pointer=e.pointerId;
+ $('items').querySelectorAll('.item').forEach(r=>r.getAnimations().forEach(a=>a.cancel()));
  const initial=row.getBoundingClientRect(),startY=e.clientY,startScroll=window.scrollY;
  let lastY=startY,target=id,frame=null,ended=false;
  const block=event=>event.preventDefault();
  window.getSelection()?.removeAllRanges();
  document.documentElement.classList.add('is-reordering');row.classList.add('dragging');
  handle.setAttribute('aria-pressed','true');handle.setPointerCapture(pointer);
- const clearTargets=()=>document.querySelectorAll('#items .drop-target').forEach(r=>r.classList.remove('drop-target','drop-after'));
+ const box=$('items'),rows=[...box.querySelectorAll('.item:not(.done)')],from=rows.indexOf(row);
+ const rects=rows.map(r=>r.getBoundingClientRect()),h=initial.height;
+ let slot=from;
+ rows.forEach(r=>{if(r!==row)r.classList.add('sliding')});
  const paint=()=>{
-  const dy=lastY-startY+window.scrollY-startScroll;
-  row.style.setProperty('--reorder-y',dy+'px');clearTargets();target=id;
-  if(Math.abs(dy)<initial.height/2)return;
-  let distance=Infinity,candidate=null;
-  document.querySelectorAll('#items .item:not(.done):not(.dragging)').forEach(r=>{
-   const b=r.getBoundingClientRect(),d=Math.abs(lastY-b.top-b.height/2);
-   if(d<distance){distance=d;candidate=r;}
-  });
-  if(candidate){
-   target=candidate.dataset.id;candidate.classList.add('drop-target');
-   candidate.classList.toggle('drop-after',dy>0);
+  const dy=Math.max(rects[0].top-initial.top,Math.min(rects.at(-1).bottom-initial.bottom,lastY-startY+window.scrollY-startScroll));
+  row.style.setProperty('--reorder-y',dy+'px');
+  let next=from;
+  for(let k=from-1;k>=0;k--){
+   if(initial.top+dy>rects[k].bottom-rects[k].height*(slot<=k ? .28 : .4))break;
+   next=k;
   }
+  for(let k=from+1;k<rows.length;k++){
+   if(initial.bottom+dy<rects[k].top+rects[k].height*(slot>=k ? .28 : .4))break;
+   next=k;
+  }
+  if(next===slot)return;
+  slot=next;target=rows[slot].dataset.id;
+  rows.forEach((r,k)=>{
+   if(k!==from)r.style.transform='translate3d(0,'+(k>=slot&&k<from?h:k<=slot&&k>from?-h:0)+'px,0)';
+  });
  };
  const move=event=>{if(event.pointerId!==pointer)return;if(event.cancelable)event.preventDefault();lastY=event.clientY;paint()};
  const tick=()=>{
@@ -197,7 +209,7 @@ function startReorder(e,id){
   const top=Math.max(0,document.querySelector('header')?.getBoundingClientRect().bottom||0)+40;
   const bottom=Math.min(window.innerHeight,document.querySelector('.bottom-nav')?.getBoundingClientRect().top||window.innerHeight)-40;
   const scroll=lastY<top?-7:lastY>bottom?7:0;
-  if(scroll){window.scrollBy(0,scroll);paint();}
+  if(scroll&&Math.abs(lastY-startY)>4){window.scrollBy(0,scroll);paint();}
   frame=requestAnimationFrame(tick);
  };
  const finish=event=>{
@@ -207,11 +219,21 @@ function startReorder(e,id){
   window.removeEventListener('blur',cancel);document.removeEventListener('visibilitychange',visibility);
   document.removeEventListener('selectstart',block,true);document.removeEventListener('contextmenu',block,true);document.removeEventListener('dragstart',block,true);
   if(handle.hasPointerCapture(pointer))handle.releasePointerCapture(pointer);
-  clearTargets();document.documentElement.classList.remove('is-reordering');row.classList.remove('dragging');row.style.removeProperty('--reorder-y');handle.setAttribute('aria-pressed','false');reorderGesture=null;
+  const before=new Map(rows.map(r=>[r.dataset.id,r.getBoundingClientRect().top]));
+  document.documentElement.classList.remove('is-reordering');
+  rows.forEach(r=>{r.classList.remove('dragging','sliding');r.style.removeProperty('transform');r.style.removeProperty('--reorder-y')});
+  handle.setAttribute('aria-pressed','false');reorderGesture=null;
   if(commit){
-   const destination=document.querySelector(`#items .item[data-id="${target}"]`);
-   if(destination){const rows=[...document.querySelectorAll('#items .item:not(.done)')];if(rows.indexOf(row)<rows.indexOf(destination))destination.after(row);else destination.before(row);}
+   const dest=rows[slot];
+   if(slot>from)dest.after(row);else dest.before(row);
    moveItem(id,target);
+  }
+  
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+   box.querySelectorAll('.item:not(.done)').forEach(r=>{
+    const distance=before.get(r.dataset.id)-r.getBoundingClientRect().top;
+    if(Math.abs(distance)>.5)r.animate([{transform:'translateY('+distance+'px)'},{transform:'translateY(0)'}],{duration:165,easing:'cubic-bezier(.2,.8,.25,1)'});
+   });
   }
  };
  const cancel=()=>finish(),visibility=()=>{if(document.visibilityState==='hidden')cancel()};
@@ -259,7 +281,7 @@ sb.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){pass
 function listIcon(l){const name=l.name.toLowerCase();const key=l.store||(/lidl/.test(name)?'lidl':/kaufl/.test(name)?'kaufland':/penny/.test(name)?'penny':/atac|auchan/.test(name)?'atac':/doi pa|2 pa/.test(name)?'doi':/pia/.test(name)?'market':/drume/.test(name)?'hike':'custom');const marks={atac:'ATAC',lidl:'LIDL',kaufland:'K',penny:'PENNY',doi:'La Doi<br>Pași',market:'<svg viewBox="0 0 24 24"><path d="M3 10h18l-2-6H5zM5 10v10h14V10M9 20v-6h6v6M3 10c0 3 3 3 4 0 1 3 4 3 5 0 1 3 4 3 5 0 1 3 4 3 4 0"/></svg>',hike:'<svg viewBox="0 0 24 24"><path d="m2 20 7-15 4 8 3-5 6 12zM7 10l2 2 2-2M13 14l3 2 2-2"/></svg>'};return `<span class="store-mark mark-${key}">${marks[key]||esc(l.name.trim().charAt(0).toLocaleUpperCase('ro'))}</span>`}
 let refreshing=false,pullStart=null,pullDistance=0,pullTracking=false;
 
-const APP_VERSION='2.3.6';
+const APP_VERSION='2.4.0';
 function newerAppVersion(version){if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;const a=version.split('.').map(Number),b=APP_VERSION.split('.').map(Number);for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}
 function restoreRefreshState(){try{const raw=sessionStorage.getItem('mylist-refresh-state');sessionStorage.removeItem('mylist-refresh-state');if(!raw)return;const state=JSON.parse(raw);if(state.userId!==user.id||Date.now()-state.savedAt>120000)return;if(['lists','history','settings'].includes(state.view))view=state.view;if(typeof state.selected==='string')selected=state.selected;hideDone=!!state.hideDone}catch{}}
 let latestVersion=null,versionRequest=null,lastVersionCheck=0,versionStatus='Se verifică versiunea…';
