@@ -7,6 +7,10 @@ let families=[],invitations=[],reorderGesture=null;
 let user=null,accounts=[],lists=[],members=[],items=[],selected=null,view='lists',scope='all',busy=false,fetching=false,hideDone=false,synced=false,channel=null,poll=null;
 const current=()=>lists.find(l=>l.id===selected),active=()=>lists.filter(l=>!l.completed_at),mine=l=>l.owner_id===user?.id,shared=l=>members.some(m=>m.list_id===l.id),listItems=id=>items.filter(i=>i.list_id===id).sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)),me=()=>accounts.find(a=>a.user_id===user?.id);
 const modal=$('modal'),form=$('modalForm');
+const shell=document.querySelector('.shell');
+function contentScroller(){
+ return getComputedStyle(shell).overflowY==='auto'?shell:document.scrollingElement;
+}
 let themePreference=localStorage.getItem('mylist-theme')||'system';const systemTheme=matchMedia('(prefers-color-scheme:dark)');
 function applyTheme(){const dark=themePreference==='dark'||themePreference==='system'&&systemTheme.matches;document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.style.colorScheme=dark?'dark':'light';document.querySelector('meta[name="theme-color"]').content=dark?'#121b17':'#f7f8f3'}
 function setTheme(v){themePreference=v;localStorage.setItem('mylist-theme',v);applyTheme()}systemTheme.addEventListener('change',applyTheme);applyTheme();
@@ -161,7 +165,7 @@ function confirmRemoveAccount(uid){
  const button=form.querySelector('.actions .primary');button.textContent='Șterge din MyList';button.classList.add('danger-confirm');button.disabled=true;
 }
 
-function renderSettings(){$('settingsPanel').innerHTML=`<h2>Setări</h2><div class="settings-section"><h3>Cont</h3><p class="account-email">${esc(user.email)} · ${me()?.is_admin?'Administrator MyList':families.some(f=>f.admin_id===user.id)?'Administrator de familie':'Membru'}</p><div class="data-actions"><button class="outline" onclick="showPasswordSetup(true)">Schimbă parola</button><button class="outline" onclick="logout()">Deconectare</button></div></div>${profileSettings()}<div class="settings-section"><h3>Afișare</h3><label class="setting-row">Temă<select aria-label="Temă" onchange="setTheme(this.value)">${[['light','Luminos'],['dark','Întunecat'],['system','Sistem']].map(([v,n])=>`<option value="${v}" ${themePreference===v?'selected':''}>${n}</option>`).join('')}</select></label><label class="setting-row"><span>Arată produsele cumpărate</span><input type="checkbox" ${!hideDone?'checked':''} onchange="hideDone=!this.checked"></label></div>${MyListPush.settings()}${familySettings()}<div class="settings-section"><h3>Date și salvare</h3><p>Listele sunt salvate în contul tău. Cele partajate se actualizează automat, la câteva secunde.</p><div class="data-actions"><button class="outline" onclick="exportLists()">Exportă listele</button><button class="outline" onclick="$('importLists').click()">Importă liste</button></div><input id="importLists" type="file" accept="application/json" hidden onchange="importLists(this)"></div><div class="settings-section"><h3>Actualizare MyList</h3><p id="updateStatus" role="status">${esc(versionStatus)}</p><div class="data-actions"><button class="outline" onclick="checkVersion(true)">Verifică actualizările</button><button id="applyUpdate" class="primary refresh-button" onclick="refreshData()" ${latestVersion?'':'hidden'}>Actualizează aplicația</button></div></div><p class="settings-caption">MyList v2.4.2</p>`}
+function renderSettings(){$('settingsPanel').innerHTML=`<h2>Setări</h2><div class="settings-section"><h3>Cont</h3><p class="account-email">${esc(user.email)} · ${me()?.is_admin?'Administrator MyList':families.some(f=>f.admin_id===user.id)?'Administrator de familie':'Membru'}</p><div class="data-actions"><button class="outline" onclick="showPasswordSetup(true)">Schimbă parola</button><button class="outline" onclick="logout()">Deconectare</button></div></div>${profileSettings()}<div class="settings-section"><h3>Afișare</h3><label class="setting-row">Temă<select aria-label="Temă" onchange="setTheme(this.value)">${[['light','Luminos'],['dark','Întunecat'],['system','Sistem']].map(([v,n])=>`<option value="${v}" ${themePreference===v?'selected':''}>${n}</option>`).join('')}</select></label><label class="setting-row"><span>Arată produsele cumpărate</span><input type="checkbox" ${!hideDone?'checked':''} onchange="hideDone=!this.checked"></label></div>${MyListPush.settings()}${familySettings()}<div class="settings-section"><h3>Date și salvare</h3><p>Listele sunt salvate în contul tău. Cele partajate se actualizează automat, la câteva secunde.</p><div class="data-actions"><button class="outline" onclick="exportLists()">Exportă listele</button><button class="outline" onclick="$('importLists').click()">Importă liste</button></div><input id="importLists" type="file" accept="application/json" hidden onchange="importLists(this)"></div><div class="settings-section"><h3>Actualizare MyList</h3><p id="updateStatus" role="status">${esc(versionStatus)}</p><div class="data-actions"><button class="outline" onclick="checkVersion(true)">Verifică actualizările</button><button id="applyUpdate" class="primary refresh-button" onclick="refreshData()" ${latestVersion?'':'hidden'}>Actualizează aplicația</button></div></div><p class="settings-caption">MyList v2.4.3</p>`}
 async function invite(e){e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;try{const {data,error}=await sb.functions.invoke('mylist-invite',{body:{email:$('inviteEmail').value.trim()}});if(error){let msg='Invitația nu a fost trimisă';try{msg=(await error.context.json()).error||msg}catch{}throw Error(msg)}toast('Invitație trimisă pe e-mail',true);await load(true)}catch(e){handleError(e)}finally{b.disabled=false}}
 async function cancelInvite(email){try{await action('cancel_invite',{email});toast('Invitația a fost retrasă')}catch(e){handleError(e)}}
 function exportLists(){const data={app:'MyList',version:2,lists:lists.map(l=>({...l,items:listItems(l.id)}))};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='MyList-export.json';a.click();URL.revokeObjectURL(a.href)}
@@ -175,7 +179,8 @@ function startReorder(e,id){
  e.preventDefault();
  const handle=e.currentTarget,row=handle.closest('.item'),pointer=e.pointerId;
  $('items').querySelectorAll('.item').forEach(r=>r.getAnimations().forEach(a=>a.cancel()));
- const initial=row.getBoundingClientRect(),startY=e.clientY,startScroll=window.scrollY;
+ const scroller=contentScroller();
+ const initial=row.getBoundingClientRect(),startY=e.clientY,startScroll=scroller.scrollTop;
  let lastY=startY,target=id,frame=null,ended=false;
  const block=event=>event.preventDefault();
  window.getSelection()?.removeAllRanges();
@@ -186,7 +191,7 @@ function startReorder(e,id){
  let slot=from;
  rows.forEach(r=>{if(r!==row)r.classList.add('sliding')});
  const paint=()=>{
-  const dy=Math.max(rects[0].top-initial.top,Math.min(rects.at(-1).bottom-initial.bottom,lastY-startY+window.scrollY-startScroll));
+  const dy=Math.max(rects[0].top-initial.top,Math.min(rects.at(-1).bottom-initial.bottom,lastY-startY+scroller.scrollTop-startScroll));
   row.style.setProperty('--reorder-y',dy+'px');
   let next=from;
   for(let k=from-1;k>=0;k--){
@@ -209,7 +214,7 @@ function startReorder(e,id){
   const top=Math.max(0,document.querySelector('header')?.getBoundingClientRect().bottom||0)+40;
   const bottom=Math.min(window.innerHeight,document.querySelector('.bottom-nav')?.getBoundingClientRect().top||window.innerHeight)-40;
   const scroll=lastY<top?-7:lastY>bottom?7:0;
-  if(scroll&&Math.abs(lastY-startY)>4){window.scrollBy(0,scroll);paint();}
+  if(scroll&&Math.abs(lastY-startY)>4){scroller.scrollTop+=scroll;paint();}
   frame=requestAnimationFrame(tick);
  };
  const finish=event=>{
@@ -281,7 +286,7 @@ sb.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){pass
 function listIcon(l){const name=l.name.toLowerCase();const key=l.store||(/lidl/.test(name)?'lidl':/kaufl/.test(name)?'kaufland':/penny/.test(name)?'penny':/atac|auchan/.test(name)?'atac':/doi pa|2 pa/.test(name)?'doi':/pia/.test(name)?'market':/drume/.test(name)?'hike':'custom');const marks={atac:'ATAC',lidl:'LIDL',kaufland:'K',penny:'PENNY',doi:'La Doi<br>Pași',market:'<svg viewBox="0 0 24 24"><path d="M3 10h18l-2-6H5zM5 10v10h14V10M9 20v-6h6v6M3 10c0 3 3 3 4 0 1 3 4 3 5 0 1 3 4 3 5 0 1 3 4 3 4 0"/></svg>',hike:'<svg viewBox="0 0 24 24"><path d="m2 20 7-15 4 8 3-5 6 12zM7 10l2 2 2-2M13 14l3 2 2-2"/></svg>'};return `<span class="store-mark mark-${key}">${marks[key]||esc(l.name.trim().charAt(0).toLocaleUpperCase('ro'))}</span>`}
 let refreshing=false,pullStart=null,pullDistance=0,pullTracking=false;
 
-const APP_VERSION='2.4.2';
+const APP_VERSION='2.4.3';
 function newerAppVersion(version){if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;const a=version.split('.').map(Number),b=APP_VERSION.split('.').map(Number);for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}
 function restoreRefreshState(){try{const raw=sessionStorage.getItem('mylist-refresh-state');sessionStorage.removeItem('mylist-refresh-state');if(!raw)return;const state=JSON.parse(raw);if(state.userId!==user.id||Date.now()-state.savedAt>120000)return;if(['lists','history','settings'].includes(state.view))view=state.view;if(typeof state.selected==='string')selected=state.selected;hideDone=!!state.hideDone}catch{}}
 let latestVersion=null,versionRequest=null,lastVersionCheck=0,versionStatus='Se verifică versiunea…';
@@ -339,22 +344,24 @@ async function refreshData(){
  if(!user)return;
  refreshing=true;const indicator=$('refreshIndicator');indicator.textContent='Se actualizează…';indicator.classList.add('visible','loading');
  document.querySelectorAll('.refresh-button').forEach(b=>b.disabled=true);
- const scrollTop=window.scrollY;
- try{if(await updateAppIfAvailable())return;await load(true);window.scrollTo({top:scrollTop,behavior:'instant'});toast('Actualizat',true)}
+ const scroller=contentScroller(),scrollTop=scroller.scrollTop;
+ try{if(await updateAppIfAvailable())return;await load(true);scroller.scrollTop=scrollTop;toast('Actualizat',true)}
  catch(e){handleError(e)}
  finally{refreshing=false;indicator.classList.remove('visible','loading');document.querySelectorAll('.refresh-button').forEach(b=>b.disabled=false)}
 }
 document.addEventListener('touchstart',e=>{
  pullStart=null;pullDistance=0;pullTracking=false;
- if(!user||refreshing||busy||modal.open||window.scrollY>1||e.touches.length!==1)return;
+ if(!user||refreshing||busy||modal.open||!shell.contains(e.target)||e.touches.length!==1)return;
+ const scroller=contentScroller();
+ if(scroller.scrollTop>1)return;
  if(e.target.closest('input,select,textarea,button,dialog,.cards,.drag-handle,.item.done'))return;
- pullStart={x:e.touches[0].clientX,y:e.touches[0].clientY};
+ pullStart={x:e.touches[0].clientX,y:e.touches[0].clientY,scroller};
 },{passive:true});
 document.addEventListener('touchmove',e=>{
  if(!pullStart||e.touches.length!==1)return;
  const dx=e.touches[0].clientX-pullStart.x,dy=e.touches[0].clientY-pullStart.y;
  if(dy<0||Math.abs(dx)>Math.abs(dy)){pullStart=null;return}
- if(window.scrollY>1){pullStart=null;return}
+ if(pullStart.scroller.scrollTop>1){pullStart=null;return}
  if(dy>12){pullTracking=true;pullDistance=dy;if(e.cancelable)e.preventDefault();const indicator=$('refreshIndicator');indicator.classList.add('visible');indicator.textContent=dy>=80?'Eliberează pentru actualizare':'Trage în jos pentru actualizare'}
 },{passive:false});
 document.addEventListener('touchend',()=>{
