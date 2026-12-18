@@ -33,6 +33,21 @@ jobs:
           mkdir _site
           cp -R .nojekyll index.html manifest.webmanifest sw.js admin dist _site/
           printf '%s\n' "$GITHUB_SHA" > _site/release.txt
+      - name: Verify the scripts required to start MyList are published
+        run: |
+          node <<'JS'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          for (const entry of ['index.html', 'dist/index.html']) {
+            const html = fs.readFileSync(path.join('_site', entry), 'utf8');
+            const sources = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(match => match[1]);
+            for (const script of ['supabase.js', 'push.js', 'app.js']) {
+              const source = sources.find(src => path.basename(src.split('?')[0]) === script);
+              const file = source && path.join('_site', path.dirname(entry), source.split('?')[0]);
+              if (!file || !fs.existsSync(file)) throw new Error(entry + ' cannot load ' + (source || script));
+            }
+          }
+          JS
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
