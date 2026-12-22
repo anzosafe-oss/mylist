@@ -8,6 +8,9 @@ let user=null,accounts=[],lists=[],members=[],items=[],selected=null,view='lists
 const current=()=>lists.find(l=>l.id===selected),active=()=>lists.filter(l=>!l.completed_at),mine=l=>l.owner_id===user?.id,shared=l=>members.some(m=>m.list_id===l.id),listItems=id=>items.filter(i=>i.list_id===id).sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)),me=()=>accounts.find(a=>a.user_id===user?.id);
 const modal=$('modal'),form=$('modalForm');
 const shell=document.querySelector('.shell');
+const bottomNav=document.querySelector('.bottom-nav');
+const bottomNavButtons=[...bottomNav.querySelectorAll('button')];
+const bottomNavSelection=bottomNav.querySelector('.bottom-nav-selection');
 function contentScroller(){
  return getComputedStyle(shell).overflowY==='auto'?shell:document.scrollingElement;
 }
@@ -41,7 +44,13 @@ function authorDots(item,list){
 }
 function render(){reorderGesture?.cancel();if(passwordMode)return;
  if(!user)return;document.body.dataset.view=view;document.body.dataset.order='manual';$('main').hidden=false;
- document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
+ const activeNavIndex=bottomNavButtons.findIndex(button=>button.dataset.view===view);
+ bottomNavButtons.forEach((button,index)=>{
+  if(index===activeNavIndex)button.setAttribute('aria-current','page');
+  else button.removeAttribute('aria-current');
+ });
+ bottomNavSelection.hidden=activeNavIndex<0;
+ bottomNav.style.setProperty('--nav-active-index',activeNavIndex);
  $('settingsPanel').hidden=view!=='settings';$('cards').style.display=view==='lists'?'flex':'none';document.querySelector('.add').style.display=view==='lists'&&active().length?'flex':'none';document.querySelector('.workspace').style.display=view==='settings'?'none':'';
  if(view==='settings'){renderSettings();startPresence();return}
  if(view==='history'){renderHistory();MyListPush.revealArchive();startPresence();return}
@@ -212,7 +221,7 @@ function startReorder(e,id){
  const tick=()=>{
   if(ended)return;
   const top=Math.max(0,document.querySelector('header')?.getBoundingClientRect().bottom||0)+40;
-  const bottom=Math.min(window.innerHeight,document.querySelector('.bottom-nav')?.getBoundingClientRect().top||window.innerHeight)-40;
+  const bottom=Math.min(window.innerHeight,bottomNav.getBoundingClientRect().top||window.innerHeight)-40;
   const scroll=lastY<top?-7:lastY>bottom?7:0;
   if(scroll&&Math.abs(lastY-startY)>4){scroller.scrollTop+=scroll;paint();}
   frame=requestAnimationFrame(tick);
@@ -286,7 +295,7 @@ sb.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){pass
 function listIcon(l){const name=l.name.toLowerCase();const key=l.store||(/lidl/.test(name)?'lidl':/kaufl/.test(name)?'kaufland':/penny/.test(name)?'penny':/atac|auchan/.test(name)?'atac':/doi pa|2 pa/.test(name)?'doi':/pia/.test(name)?'market':/drume/.test(name)?'hike':'custom');const marks={atac:'ATAC',lidl:'LIDL',kaufland:'K',penny:'PENNY',doi:'La Doi<br>Pași',market:'<svg viewBox="0 0 24 24"><path d="M3 10h18l-2-6H5zM5 10v10h14V10M9 20v-6h6v6M3 10c0 3 3 3 4 0 1 3 4 3 5 0 1 3 4 3 5 0 1 3 4 3 4 0"/></svg>',hike:'<svg viewBox="0 0 24 24"><path d="m2 20 7-15 4 8 3-5 6 12zM7 10l2 2 2-2M13 14l3 2 2-2"/></svg>'};return `<span class="store-mark mark-${key}">${marks[key]||esc(l.name.trim().charAt(0).toLocaleUpperCase('ro'))}</span>`}
 let refreshing=false,pullStart=null,pullDistance=0,pullTracking=false;
 
-const APP_VERSION='2.4.8';
+const APP_VERSION='2.4.9';
 function newerAppVersion(version){if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;const a=version.split('.').map(Number),b=APP_VERSION.split('.').map(Number);for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}
 function restoreRefreshState(){try{const raw=sessionStorage.getItem('mylist-refresh-state');sessionStorage.removeItem('mylist-refresh-state');if(!raw)return;const state=JSON.parse(raw);if(state.userId!==user.id||Date.now()-state.savedAt>120000)return;if(['lists','history','settings'].includes(state.view))view=state.view;if(typeof state.selected==='string')selected=state.selected;hideDone=!!state.hideDone}catch{}}
 let latestVersion=null,versionRequest=null,lastVersionCheck=0,versionStatus='Se verifică versiunea…';
