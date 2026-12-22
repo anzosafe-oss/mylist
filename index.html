@@ -311,13 +311,174 @@ html[data-theme="dark"] .bottom-nav{
   :is(html,.shell,.cards,dialog){scrollbar-width:none}
   :is(html,.shell,.cards,dialog)::-webkit-scrollbar{display:none}
 }
-</style><body><aside><div class="brand"><img class="brand-icon" src="./dist/icons/icon-192.png?v=1.0.3" alt=""><span class="brand-wordmark" role="img" aria-label="MyList"></span></div><div class="family"><span style="font-size:23px">⌂</span><div><b>Familia noastră</b><small>3 membri · spațiu comun</small></div><span style="margin-left:auto">⌄</span></div><button class="nav active" onclick="setView('lists')"><span>▦</span>Listele mele</button><button class="nav" onclick="setView('favorites')"><span>♡</span>Produse obișnuite</button><button class="nav" onclick="setView('history')"><span>◷</span>Istoric cumpărături</button><div class="side-label">LISTE ACTIVE</div><div id="sideLists"></div><button class="side-list" onclick="newList()" style="color:#899a78">＋ Creează o listă</button><div class="side-bottom">Mai puțin „ce mai trebuie?”<br>Mai mult timp împreună.<div class="profile"><div class="avatar">AZ</div><div><b style="color:#53634b">AnZo</b><br><small>Cont personal</small></div><span style="margin-left:auto">⌄</span></div></div></aside><div class="shell"><header><div class="crumb">Spațiul familiei <span style="margin:0 12px;color:#ccd1c3">/</span> Listele mele</div><div class="brand mobile-brand"><img class="brand-icon" src="./dist/icons/icon-192.png?v=1.0.3" alt=""><span class="brand-wordmark" role="img" aria-label="MyList"></span></div><div style="display:flex;align-items:center;gap:16px"><div class="presence" aria-label="Membri activi"></div></div></header><section id="loginPanel" class="settings-panel login-panel"><div class="login-brand brand"><img class="brand-icon" src="./dist/icons/icon-192.png?v=1.0.3" alt=""><span class="brand-wordmark" role="img" aria-label="MyList"></span></div><p>Liste personale și cumpărături împreună.</p><form onsubmit="login(event)"><label for="loginEmail">Adresa de e-mail</label><input id="loginEmail" type="email" required autocomplete="email" placeholder="nume@exemplu.ro"><label for="loginPassword">Parolă</label><input id="loginPassword" type="password" required autocomplete="current-password"><button class="primary" type="submit">Conectare</button></form><p id="loginMessage" role="status">Acces pentru persoanele invitate.</p><small>MyList v2.4.9</small></section><section id="passwordPanel" class="settings-panel login-panel" hidden><h2 id="setupTitle">Configurează contul</h2><p id="setupDescription">Aliasul apare în MyList. Conectarea rămâne cu e-mail și parolă.</p><form onsubmit="savePassword(event)"><div id="setupAliasField"><label for="setupAlias">Aliasul tău</label><input id="setupAlias" type="text" maxlength="30" autocomplete="nickname" autocapitalize="words" placeholder="Ex. Maria"></div><div id="setupPasswordFields"><label for="newPassword">Parolă nouă</label><input id="newPassword" type="password" required minlength="8" autocomplete="new-password"><label for="confirmPassword">Confirmă parola</label><input id="confirmPassword" type="password" required minlength="8" autocomplete="new-password"></div><button class="primary" type="submit">Salvează și continuă</button></form><p id="passwordSetupMessage" role="status"></p><small>MyList v2.4.9</small></section><main class="main" id="main" hidden><div class="update-notice" id="updateNotice" hidden role="status" aria-live="polite"><span id="updateText"></span><button type="button" class="refresh-button" onclick="refreshData()">Actualizează</button></div><section class="cards" id="cards"></section><form class="add" onsubmit="addItems(event)"><input autocapitalize="sentences" id="quick" required aria-label="Produs" placeholder="Adaugă un produs…"><div class="add-details"><input id="quickAmount" type="text" value="1" required inputmode="decimal" aria-label="Cantitate"><select id="quickUnit" aria-label="Unitate"><option value="buc.">buc.</option><option value="st.">st.</option><option>kg</option><option>g</option><option>l</option><option>ml</option><option value="leg.">leg.</option><option>sac</option><option>set</option></select><button aria-label="Adaugă produsul" type="submit">+</button></div></form><section class="workspace"><div class="panel"><div class="panel-head"><div><h2 id="listTitle"></h2><p id="listSubtitle"></p><div id="syncStatus" class="sync-status" role="status" aria-live="polite" title="Salvarea este confirmată de server"><span></span><small>Salvat pe dispozitiv</small></div></div><div class="panel-actions"><button type="button" id="listVisibility" class="list-access-trigger" aria-label="Vezi persoanele cu acces la listă" aria-haspopup="dialog" onclick="showListAccess(selected)"></button><button class="list-menu" aria-label="Opțiunile listei deschise" onclick="listOptions(selected)">⋯</button></div></div><div class="order-switch" id="orderSwitch"><button id="manualOrder" onclick="setOrderMode('manual')">⠿ Ordinea mea</button><button id="categoryOrder" onclick="setOrderMode('categories')">▦ Pe categorii</button></div><div class="chips" id="filters"></div><div id="items"></div><div class="panel-foot"><span id="progressText"></span><button style="background:none;color:#8a967d;font-size:11px" onclick="toggleCompleted()" id="completedBtn">Ascunde cumpăratele</button></div></div><div class="right-col" style="display:none"><div class="right-card activity-box" style="background:transparent;padding-top:8px"><div class="eyebrow">ÎN FAMILIE</div><div class="activity"><b>Maria</b> a adăugat roșii cherry<small>Exemplu de activitate</small></div><div class="activity"><b>Tu</b> ai cumpărat ouă<small>Date demonstrative</small></div></div></div></section><section id="settingsPanel" class="settings-panel" hidden></section><div class="footer"><span>MyList v2.4.9</span><span>Cu grijă pentru lucrurile de zi cu zi.</span></div></main></div>
+
+
+.add-list-heading{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px;
+}
+.add-list-heading h1{margin:0;font-size:clamp(23px,6vw,30px)}
+.add-list-heading .primary{
+  display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 12px;
+  border-radius:13px;font-size:14px;white-space:nowrap;
+}
+.add-list-heading .primary span{
+  width:19px;height:19px;display:grid;place-items:center;
+  border:1.5px solid currentColor;border-radius:50%;font:600 16px/1 Manrope,sans-serif;
+}
+.new-list-form{margin:0 0 14px;padding:16px}
+.new-list-form fieldset{margin:0;padding:0;border:0;min-width:0}
+.new-list-form h2,.active-list-panel h2{margin:0;font-size:20px;letter-spacing:-.4px}
+.new-list-form label{display:block;margin:12px 0 6px;font-size:13px}
+.new-list-form :is(input,select){
+  display:block;width:100%;min-height:44px;padding:8px 11px;
+  border:1px solid var(--line);border-radius:10px;background:var(--paper);color:inherit;font-size:16px;
+}
+html[data-theme="dark"] .new-list-form :is(input,select){
+  background:#2b3c2f;border-color:#52654d;color:#eef5e9;
+}
+.new-list-form fieldset:disabled .primary{opacity:.6;cursor:wait}
+.new-list-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.new-list-actions button{min-height:44px;padding:8px 13px;font-size:13px;font-weight:650}
+.active-list-panel{padding:16px}
+.active-list-panel ul{margin:8px 0 0;padding:0;list-style:none}
+.active-list-panel li+li{border-top:1px solid var(--line)}
+.active-list-panel .empty{padding:6px 0;text-align:left}
+.active-list-row{
+  width:100%;min-height:57px;display:grid;grid-template-columns:auto minmax(0,1fr) 12px;
+  align-items:center;gap:10px;padding:7px 2px;background:none;color:inherit;text-align:left;
+}
+.active-list-text{display:grid;gap:3px;overflow-wrap:anywhere}
+.active-list-text small{color:var(--muted)}
+.active-list-chevron{
+  width:7px;height:7px;border:solid var(--muted);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);
+}
+.active-list-row:focus-visible,.add-list-heading button:focus-visible,.new-list-form :is(input,select,button):focus-visible{
+  outline:2px solid var(--green);outline-offset:-2px;border-radius:10px;
+}
+.theme-caption{display:grid;gap:3px}
+#theme-mode{color:var(--muted)}
+
+@property --daylight {
+      syntax: "<number>";
+      inherits: true;
+      initial-value: 0;
+    }
+.theme-switch {
+  --daylight: 0;
+  --thumb-size: 34px;
+  --switch-gap: 3px;
+  --switch-radius: 17px;
+  position: relative; flex: none; display: grid; place-items: center;
+  min-height: 44px;
+  transition: --daylight 550ms cubic-bezier(.42, 0, .28, 1);
+}
+:root[data-theme="light"] .theme-switch { --daylight: 1; }
+#theme-toggle {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  margin: 0; opacity: 0; cursor: pointer; touch-action: manipulation;
+}
+.switch-track {
+  position: relative; isolation: isolate; display: block;
+  width: calc(2 * var(--thumb-size) + 2 * var(--switch-gap));
+  height: calc(var(--thumb-size) + 2 * var(--switch-gap));
+  border-radius: calc(var(--switch-radius) + var(--switch-gap));
+  background: linear-gradient(168deg, #102018, #1d3126);
+  box-shadow: inset 0 1px 5px #06120bba, inset 0 0 0 1px #b7d5be42;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.switch-track::before, .switch-thumb::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  opacity: var(--daylight); pointer-events: none;
+}
+.switch-track::before {
+  background: linear-gradient(168deg, #dce8d9, #edf5e6);
+  border: 1px solid #798f7d;
+  box-shadow: inset 0 1px 4px #285d3b24;
+}
+#theme-toggle:focus-visible + .switch-track { outline: 2px solid var(--green); outline-offset: 3px; }
+.switch-thumb {
+  position: absolute; inset-block-start: var(--switch-gap); inset-inline-start: var(--switch-gap);
+  display: grid; place-items: center; width: var(--thumb-size); height: var(--thumb-size);
+  border-radius: var(--switch-radius); background: linear-gradient(151deg, #496752, #233c2f 76%);
+  box-shadow: inset 0 1px 1px #eaffea45, 0 3px 6px #0a160d57;
+  transform: translateX(calc(var(--thumb-size) * var(--daylight)));
+}
+.switch-thumb::before {
+  background: linear-gradient(150deg, #f8fff0, #bed8b1 95%);
+  box-shadow: inset 0 1px 2px #fff, 0 3px 7px #285d3b29;
+}
+.switch-shine {
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+}
+.switch-shine.night {
+  opacity: calc(1 - var(--daylight));
+  background: radial-gradient(ellipse at 9% 85%, #99d3a344, transparent 66%);
+  box-shadow: inset 1px -1px 2px #c7efa6a1, -2px 2px 6px #b1ed9d3d;
+}
+.switch-shine.day {
+  opacity: var(--daylight);
+  background: radial-gradient(ellipse at 88% 32%, #fff8cc85, transparent 58%);
+  box-shadow: inset -1px 1px 2px #fff8d8, 2px 0 6px #dcebc360;
+}
+.switch-icon {
+  --scatter: 0;
+  position: relative; color: var(--green); transform: scale(.55);
+  pointer-events: none; transition: color 250ms ease;
+}
+@supports (opacity: sin(45deg)) {
+  .switch-icon { --scatter: sin(calc(180deg * var(--daylight))); }
+}
+/* Each dot moves from its moon position to its sun position. */
+.switch-icon i {
+  position: absolute; inset: 0 auto auto 0; width: 2.2px; height: 2.2px;
+  border-radius: .45px; background: currentColor;
+  transform: translate(
+    calc(-50% + var(--mx) * (1 - var(--daylight)) + var(--sx) * var(--daylight) + var(--dx) * var(--scatter)),
+    calc(-50% + var(--my) * (1 - var(--daylight)) + var(--sy) * var(--daylight) + var(--dy) * var(--scatter))
+  );
+}
+@media (forced-colors: active) {
+  .switch-track, .switch-thumb { outline: 1px solid ButtonText; }
+  .switch-icon i { background: ButtonText; }
+}
+@media (prefers-reduced-motion:reduce){
+  .theme-switch,.switch-icon{transition:none}
+}
+</style><body><aside><div class="brand"><img class="brand-icon" src="./dist/icons/icon-192.png?v=1.0.3" alt=""><span class="brand-wordmark" role="img" aria-label="MyList"></span></div><div class="family"><span style="font-size:23px">⌂</span><div><b>Familia noastră</b><small>3 membri · spațiu comun</small></div><span style="margin-left:auto">⌄</span></div><button class="nav active" onclick="setView('lists')"><span>▦</span>Listele mele</button><button class="nav" onclick="setView('favorites')"><span>♡</span>Produse obișnuite</button><button class="nav" onclick="setView('history')"><span>◷</span>Istoric cumpărături</button><div class="side-label">LISTE ACTIVE</div><div id="sideLists"></div><button class="side-list" onclick="newList()" style="color:#899a78">＋ Creează o listă</button><div class="side-bottom">Mai puțin „ce mai trebuie?”<br>Mai mult timp împreună.<div class="profile"><div class="avatar">AZ</div><div><b style="color:#53634b">AnZo</b><br><small>Cont personal</small></div><span style="margin-left:auto">⌄</span></div></div></aside><div class="shell"><header><div class="crumb">Spațiul familiei <span style="margin:0 12px;color:#ccd1c3">/</span> Listele mele</div><div class="brand mobile-brand"><img class="brand-icon" src="./dist/icons/icon-192.png?v=1.0.3" alt=""><span class="brand-wordmark" role="img" aria-label="MyList"></span></div><div style="display:flex;align-items:center;gap:16px"><div class="presence" aria-label="Membri activi"></div></div></header><section id="loginPanel" class="settings-panel login-panel"><div class="login-brand brand"><img class="brand-icon" src="./dist/icons/icon-192.png?v=1.0.3" alt=""><span class="brand-wordmark" role="img" aria-label="MyList"></span></div><p>Liste personale și cumpărături împreună.</p><form onsubmit="login(event)"><label for="loginEmail">Adresa de e-mail</label><input id="loginEmail" type="email" required autocomplete="email" placeholder="nume@exemplu.ro"><label for="loginPassword">Parolă</label><input id="loginPassword" type="password" required autocomplete="current-password"><button class="primary" type="submit">Conectare</button></form><p id="loginMessage" role="status">Acces pentru persoanele invitate.</p><small>MyList v2.4.10</small></section><section id="passwordPanel" class="settings-panel login-panel" hidden><h2 id="setupTitle">Configurează contul</h2><p id="setupDescription">Aliasul apare în MyList. Conectarea rămâne cu e-mail și parolă.</p><form onsubmit="savePassword(event)"><div id="setupAliasField"><label for="setupAlias">Aliasul tău</label><input id="setupAlias" type="text" maxlength="30" autocomplete="nickname" autocapitalize="words" placeholder="Ex. Maria"></div><div id="setupPasswordFields"><label for="newPassword">Parolă nouă</label><input id="newPassword" type="password" required minlength="8" autocomplete="new-password"><label for="confirmPassword">Confirmă parola</label><input id="confirmPassword" type="password" required minlength="8" autocomplete="new-password"></div><button class="primary" type="submit">Salvează și continuă</button></form><p id="passwordSetupMessage" role="status"></p><small>MyList v2.4.10</small></section><main class="main" id="main" hidden><div class="update-notice" id="updateNotice" hidden role="status" aria-live="polite"><span id="updateText"></span><button type="button" class="refresh-button" onclick="refreshData()">Actualizează</button></div><section class="cards" id="cards"></section><form class="add" onsubmit="addItems(event)"><input autocapitalize="sentences" id="quick" required aria-label="Produs" placeholder="Adaugă un produs…"><div class="add-details"><input id="quickAmount" type="text" value="1" required inputmode="decimal" aria-label="Cantitate"><select id="quickUnit" aria-label="Unitate"><option value="buc.">buc.</option><option value="st.">st.</option><option>kg</option><option>g</option><option>l</option><option>ml</option><option value="leg.">leg.</option><option>sac</option><option>set</option></select><button aria-label="Adaugă produsul" type="submit">+</button></div></form><section class="workspace"><div class="panel"><div class="panel-head"><div><h2 id="listTitle" tabindex="-1"></h2><p id="listSubtitle"></p><div id="syncStatus" class="sync-status" role="status" aria-live="polite" title="Salvarea este confirmată de server"><span></span><small>Salvat pe dispozitiv</small></div></div><div class="panel-actions"><button type="button" id="listVisibility" class="list-access-trigger" aria-label="Vezi persoanele cu acces la listă" aria-haspopup="dialog" onclick="showListAccess(selected)"></button><button class="list-menu" aria-label="Opțiunile listei deschise" onclick="listOptions(selected)">⋯</button></div></div><div class="order-switch" id="orderSwitch"><button id="manualOrder" onclick="setOrderMode('manual')">⠿ Ordinea mea</button><button id="categoryOrder" onclick="setOrderMode('categories')">▦ Pe categorii</button></div><div class="chips" id="filters"></div><div id="items"></div><div class="panel-foot"><span id="progressText"></span><button style="background:none;color:#8a967d;font-size:11px" onclick="toggleCompleted()" id="completedBtn">Ascunde cumpăratele</button></div></div><div class="right-col" style="display:none"><div class="right-card activity-box" style="background:transparent;padding-top:8px"><div class="eyebrow">ÎN FAMILIE</div><div class="activity"><b>Maria</b> a adăugat roșii cherry<small>Exemplu de activitate</small></div><div class="activity"><b>Tu</b> ai cumpărat ouă<small>Date demonstrative</small></div></div></div></section>
+<section id="addListPanel" aria-labelledby="addListTitle" hidden>
+  <div class="add-list-heading">
+    <h1 id="addListTitle">Adaugă listă</h1>
+    <button class="primary" type="button" id="showNewList" onclick="newList()" aria-controls="newListForm" aria-expanded="false">
+      <span aria-hidden="true">+</span> Listă nouă
+    </button>
+  </div>
+  <form class="panel new-list-form" id="newListForm" aria-labelledby="newListTitle" onsubmit="submitNewList(event)" hidden>
+    <fieldset>
+      <h2 id="newListTitle">Listă nouă</h2>
+      <label for="newListStore">Magazin sau tip de listă</label>
+      <select id="newListStore"><option value="custom">Alt magazin / listă personalizată</option></select>
+      <label for="newListName">Numele listei</label>
+      <input id="newListName" required maxlength="60" autocapitalize="sentences" autocomplete="off">
+      <p>Lista este personală. O poți distribui ulterior din meniul ⋯.</p>
+      <div class="new-list-actions">
+        <button class="outline" type="button" onclick="closeNewListForm()">Renunță</button>
+        <button class="primary" type="submit">Creează lista</button>
+      </div>
+    </fieldset>
+  </form>
+  <div class="panel active-list-panel">
+    <h2 id="activeListTitle">Liste active</h2>
+    <ul id="activeListRows" aria-labelledby="activeListTitle" role="list"></ul>
+    <p class="empty" id="emptyActiveLists" hidden>Nu ai liste active.</p>
+  </div>
+</section>
+<section id="settingsPanel" class="settings-panel" hidden></section><div class="footer"><span>MyList v2.4.10</span><span>Cu grijă pentru lucrurile de zi cu zi.</span></div></main></div>
 <nav class="bottom-nav" aria-label="Navigare principală">
   <span class="bottom-nav-selection" aria-hidden="true" hidden></span>
   <button type="button" data-view="lists" onclick="setView('lists')">
     <span class="nav-icon icon-list" aria-hidden="true"></span><span>Liste</span>
   </button>
-  <button type="button" onclick="newList()" aria-haspopup="dialog" aria-controls="modal">
+  <button type="button" data-view="add-list" onclick="setView('add-list')" aria-controls="addListPanel">
     <span class="nav-icon icon-add" aria-hidden="true"></span><span>Adaugă listă</span>
   </button>
   <button type="button" data-view="history" onclick="setView('history')">
@@ -327,4 +488,100 @@ html[data-theme="dark"] .bottom-nav{
     <span class="nav-icon icon-settings" aria-hidden="true"></span><span>Setări</span>
   </button>
 </nav>
-<dialog id="modal"><form id="modalForm"><div id="modalBody"></div><div class="actions"><button type="button" class="outline" onclick="modal.close()">Renunță</button><button class="primary">Salvează</button></div></form></dialog><div id="refreshIndicator" class="refresh-indicator" role="status" aria-live="polite"></div><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="./dist/vendor/supabase.js"></script><script src="./dist/push.js?v=2.4.9"></script><script src="./dist/app.js?v=2.4.9"></script></body></html>
+
+<template id="themeSwitchTemplate">
+  <div class="setting-row">
+    <span class="theme-caption"><label for="theme-toggle">Temă</label><small id="theme-mode"></small></span>
+  <div class="theme-switch">
+    <input id="theme-toggle" type="checkbox" role="switch" aria-label="Temă luminoasă" onchange="setTheme(this.checked ? 'light' : 'dark')">
+    <label class="switch-track" for="theme-toggle" aria-hidden="true">
+      <span class="switch-thumb">
+        <span class="switch-shine night"></span>
+        <span class="switch-shine day"></span>
+        <span class="switch-icon">
+          <i style="--mx: -10.2px; --my: -12.8px; --sx: -12.8px; --sy: -12.8px; --dx: -17.4px; --dy: -1.0px"></i>
+          <i style="--mx: -15.3px; --my: -10.2px; --sx: -15.3px; --sy: -15.3px; --dx: -3.7px; --dy: -8.2px"></i>
+          <i style="--mx: -12.8px; --my: -10.2px; --sx: -7.6px; --sy: -5.1px; --dx: -14.9px; --dy: 5.4px"></i>
+          <i style="--mx: -17.8px; --my: -7.6px; --sx: -15.3px; --sy: 0.0px; --dx: 1.5px; --dy: -1.8px"></i>
+          <i style="--mx: -15.3px; --my: -7.6px; --sx: -7.6px; --sy: -2.5px; --dx: -5.8px; --dy: -12.0px"></i>
+          <i style="--mx: -12.8px; --my: -7.6px; --sx: -5.1px; --sy: -7.6px; --dx: -21.4px; --dy: -8.9px"></i>
+          <i style="--mx: -17.8px; --my: -5.1px; --sx: -17.8px; --sy: 0.0px; --dx: -6.8px; --dy: -16.1px"></i>
+          <i style="--mx: -15.3px; --my: -5.1px; --sx: -10.2px; --sy: 0.0px; --dx: 3.2px; --dy: -10.6px"></i>
+          <i style="--mx: -12.8px; --my: -5.1px; --sx: -5.1px; --sy: -5.1px; --dx: -13.6px; --dy: -18.6px"></i>
+          <i style="--mx: -10.2px; --my: -5.1px; --sx: -5.1px; --sy: -2.5px; --dx: 13.2px; --dy: 5.9px"></i>
+          <i style="--mx: -17.8px; --my: -2.5px; --sx: -20.4px; --sy: 0.0px; --dx: 2.3px; --dy: 3.2px"></i>
+          <i style="--mx: -15.3px; --my: -2.5px; --sx: -7.6px; --sy: 0.0px; --dx: -21.8px; --dy: -6.6px"></i>
+          <i style="--mx: -12.8px; --my: -2.5px; --sx: -7.6px; --sy: 2.5px; --dx: -5.3px; --dy: -13.1px"></i>
+          <i style="--mx: -10.2px; --my: -2.5px; --sx: -5.1px; --sy: 0.0px; --dx: 11.6px; --dy: -5.2px"></i>
+          <i style="--mx: -17.8px; --my: 0.0px; --sx: -7.6px; --sy: 5.1px; --dx: -18.5px; --dy: 12.3px"></i>
+          <i style="--mx: -15.3px; --my: 0.0px; --sx: -5.1px; --sy: 2.5px; --dx: -18.0px; --dy: 15.3px"></i>
+          <i style="--mx: -12.8px; --my: 0.0px; --sx: -5.1px; --sy: 5.1px; --dx: -6.1px; --dy: 3.3px"></i>
+          <i style="--mx: -10.2px; --my: 0.0px; --sx: -2.5px; --sy: 0.0px; --dx: -8.3px; --dy: -0.5px"></i>
+          <i style="--mx: -7.6px; --my: 0.0px; --sx: -2.5px; --sy: -2.5px; --dx: -12.9px; --dy: -16.5px"></i>
+          <i style="--mx: -17.8px; --my: 2.5px; --sx: -12.8px; --sy: 12.8px; --dx: 4.2px; --dy: -4.5px"></i>
+          <i style="--mx: -15.3px; --my: 2.5px; --sx: -5.1px; --sy: 7.6px; --dx: 4.3px; --dy: -6.9px"></i>
+          <i style="--mx: -12.8px; --my: 2.5px; --sx: -2.5px; --sy: 2.5px; --dx: 12.2px; --dy: 14.9px"></i>
+          <i style="--mx: -10.2px; --my: 2.5px; --sx: -2.5px; --sy: 5.1px; --dx: 5.7px; --dy: 11.2px"></i>
+          <i style="--mx: -7.6px; --my: 2.5px; --sx: 0.0px; --sy: 2.5px; --dx: 1.2px; --dy: 9.3px"></i>
+          <i style="--mx: -5.1px; --my: 2.5px; --sx: 0.0px; --sy: 0.0px; --dx: -13.6px; --dy: -0.1px"></i>
+          <i style="--mx: -17.8px; --my: 5.1px; --sx: -15.3px; --sy: 15.3px; --dx: 2.1px; --dy: -4.2px"></i>
+          <i style="--mx: -15.3px; --my: 5.1px; --sx: -2.5px; --sy: 7.6px; --dx: 9.9px; --dy: 16.9px"></i>
+          <i style="--mx: -12.8px; --my: 5.1px; --sx: 0.0px; --sy: 5.1px; --dx: -6.1px; --dy: -1.6px"></i>
+          <i style="--mx: -10.2px; --my: 5.1px; --sx: 0.0px; --sy: 7.6px; --dx: -3.9px; --dy: -0.1px"></i>
+          <i style="--mx: -7.6px; --my: 5.1px; --sx: 0.0px; --sy: 10.2px; --dx: 15.3px; --dy: 0.6px"></i>
+          <i style="--mx: -5.1px; --my: 5.1px; --sx: 2.5px; --sy: 5.1px; --dx: -16.1px; --dy: -10.8px"></i>
+          <i style="--mx: -2.5px; --my: 5.1px; --sx: 2.5px; --sy: 2.5px; --dx: 8.2px; --dy: 19.0px"></i>
+          <i style="--mx: 0.0px; --my: 5.1px; --sx: 2.5px; --sy: 7.6px; --dx: 1.4px; --dy: 3.5px"></i>
+          <i style="--mx: 2.5px; --my: 5.1px; --sx: 5.1px; --sy: 5.1px; --dx: 4.7px; --dy: 11.4px"></i>
+          <i style="--mx: 5.1px; --my: 5.1px; --sx: 7.6px; --sy: 5.1px; --dx: -5.0px; --dy: 6.7px"></i>
+          <i style="--mx: 7.6px; --my: 5.1px; --sx: 7.6px; --sy: 2.5px; --dx: 7.2px; --dy: 6.4px"></i>
+          <i style="--mx: -17.8px; --my: 7.6px; --sx: 0.0px; --sy: 15.3px; --dx: -15.4px; --dy: -4.5px"></i>
+          <i style="--mx: -15.3px; --my: 7.6px; --sx: -2.5px; --sy: -5.1px; --dx: -9.7px; --dy: 15.3px"></i>
+          <i style="--mx: -12.8px; --my: 7.6px; --sx: 0.0px; --sy: -2.5px; --dx: -8.2px; --dy: 4.8px"></i>
+          <i style="--mx: -10.2px; --my: 7.6px; --sx: 0.0px; --sy: 17.8px; --dx: -8.8px; --dy: -6.0px"></i>
+          <i style="--mx: -7.6px; --my: 7.6px; --sx: 5.1px; --sy: 7.6px; --dx: -14.8px; --dy: 15.2px"></i>
+          <i style="--mx: -5.1px; --my: 7.6px; --sx: 2.5px; --sy: 0.0px; --dx: 9.4px; --dy: -2.0px"></i>
+          <i style="--mx: -2.5px; --my: 7.6px; --sx: 5.1px; --sy: 2.5px; --dx: 7.7px; --dy: 9.0px"></i>
+          <i style="--mx: 0.0px; --my: 7.6px; --sx: 5.1px; --sy: 0.0px; --dx: 15.8px; --dy: 17.8px"></i>
+          <i style="--mx: 2.5px; --my: 7.6px; --sx: 7.6px; --sy: 0.0px; --dx: 0.6px; --dy: 18.9px"></i>
+          <i style="--mx: 5.1px; --my: 7.6px; --sx: 12.8px; --sy: 12.8px; --dx: 21.7px; --dy: 9.1px"></i>
+          <i style="--mx: 7.6px; --my: 7.6px; --sx: 10.2px; --sy: 0.0px; --dx: 19.0px; --dy: 1.9px"></i>
+          <i style="--mx: -15.3px; --my: 10.2px; --sx: 0.0px; --sy: 20.4px; --dx: -8.0px; --dy: 0.4px"></i>
+          <i style="--mx: -12.8px; --my: 10.2px; --sx: 2.5px; --sy: -2.5px; --dx: 10.5px; --dy: -9.2px"></i>
+          <i style="--mx: -10.2px; --my: 10.2px; --sx: 0.0px; --sy: -5.1px; --dx: -16.9px; --dy: 11.9px"></i>
+          <i style="--mx: -7.6px; --my: 10.2px; --sx: 5.1px; --sy: -2.5px; --dx: 9.3px; --dy: 1.7px"></i>
+          <i style="--mx: -5.1px; --my: 10.2px; --sx: 2.5px; --sy: -5.1px; --dx: 11.5px; --dy: -13.7px"></i>
+          <i style="--mx: -2.5px; --my: 10.2px; --sx: 7.6px; --sy: -2.5px; --dx: -6.0px; --dy: -4.9px"></i>
+          <i style="--mx: 0.0px; --my: 10.2px; --sx: 15.3px; --sy: 15.3px; --dx: 2.5px; --dy: -3.7px"></i>
+          <i style="--mx: 2.5px; --my: 10.2px; --sx: 15.3px; --sy: 0.0px; --dx: -8.6px; --dy: -2.5px"></i>
+          <i style="--mx: 5.1px; --my: 10.2px; --sx: 17.8px; --sy: 0.0px; --dx: 21.1px; --dy: 19.4px"></i>
+          <i style="--mx: -12.8px; --my: 12.8px; --sx: -2.5px; --sy: -7.6px; --dx: 4.6px; --dy: 0.8px"></i>
+          <i style="--mx: -10.2px; --my: 12.8px; --sx: 0.0px; --sy: -7.6px; --dx: -10.7px; --dy: 17.1px"></i>
+          <i style="--mx: -7.6px; --my: 12.8px; --sx: 5.1px; --sy: -5.1px; --dx: 0.9px; --dy: 10.0px"></i>
+          <i style="--mx: -5.1px; --my: 12.8px; --sx: 7.6px; --sy: -5.1px; --dx: -14.5px; --dy: -7.5px"></i>
+          <i style="--mx: -2.5px; --my: 12.8px; --sx: 2.5px; --sy: -7.6px; --dx: 12.3px; --dy: 11.5px"></i>
+          <i style="--mx: 0.0px; --my: 12.8px; --sx: 5.1px; --sy: -7.6px; --dx: 15.2px; --dy: 4.9px"></i>
+          <i style="--mx: 2.5px; --my: 12.8px; --sx: 20.4px; --sy: 0.0px; --dx: 5.0px; --dy: 6.5px"></i>
+          <i style="--mx: -10.2px; --my: 15.3px; --sx: 0.0px; --sy: -10.2px; --dx: 9.6px; --dy: -5.0px"></i>
+          <i style="--mx: -7.6px; --my: 15.3px; --sx: 0.0px; --sy: -15.3px; --dx: -0.3px; --dy: -7.6px"></i>
+          <i style="--mx: -5.1px; --my: 15.3px; --sx: 12.8px; --sy: -12.8px; --dx: 12.1px; --dy: -15.9px"></i>
+          <i style="--mx: -2.5px; --my: 15.3px; --sx: 0.0px; --sy: -17.8px; --dx: 6.3px; --dy: 14.7px"></i>
+          <i style="--mx: 0.0px; --my: 15.3px; --sx: 15.3px; --sy: -15.3px; --dx: -11.0px; --dy: 3.2px"></i>
+          <i style="--mx: 15.3px; --my: -17.8px; --sx: 0.0px; --sy: -20.4px; --dx: 10.1px; --dy: 0.7px"></i>
+          <i style="--mx: 12.8px; --my: -17.8px; --sx: 15.3px; --sy: -15.3px; --dx: 11.9px; --dy: -18.0px"></i>
+          <i style="--mx: 17.8px; --my: -17.8px; --sx: 15.3px; --sy: -15.3px; --dx: 7.3px; --dy: 5.8px"></i>
+          <i style="--mx: 15.3px; --my: -20.4px; --sx: 15.3px; --sy: -15.3px; --dx: 23.5px; --dy: -23.0px"></i>
+          <i style="--mx: 15.3px; --my: -15.3px; --sx: 15.3px; --sy: -15.3px; --dx: -4.0px; --dy: -22.8px"></i>
+          <i style="--mx: 7.6px; --my: -12.8px; --sx: 12.8px; --sy: -12.8px; --dx: -9.4px; --dy: -9.3px"></i>
+          <i style="--mx: 20.4px; --my: -5.1px; --sx: 20.4px; --sy: 0.0px; --dx: 0.5px; --dy: 11.0px"></i>
+        </span>
+      </span>
+    </label>
+  </div>
+  </div>
+  <label class="setting-row">
+    <span>Urmează tema sistemului</span>
+    <input id="theme-system" type="checkbox" onchange="setTheme(this.checked ? 'system' : document.documentElement.dataset.theme)">
+  </label>
+</template>
+<dialog id="modal"><form id="modalForm"><div id="modalBody"></div><div class="actions"><button type="button" class="outline" onclick="modal.close()">Renunță</button><button class="primary">Salvează</button></div></form></dialog><div id="refreshIndicator" class="refresh-indicator" role="status" aria-live="polite"></div><div class="toast" id="toast" role="status" aria-live="polite"></div><script src="./dist/vendor/supabase.js"></script><script src="./dist/push.js?v=2.4.10"></script><script src="./dist/app.js?v=2.4.10"></script></body></html>
