@@ -26,7 +26,7 @@ function syncThemeControls(){
  $('theme-mode').textContent=light?'Light':'Dark';
  $('theme-system').checked=themePreference==='system';
 }
-function applyTheme(){const dark=themePreference==='dark'||themePreference==='system'&&systemTheme.matches;document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.style.colorScheme=dark?'dark':'light';document.querySelector('meta[name="theme-color"]').content=dark?'#121b17':'#f7f8f3';syncThemeControls()}
+function applyTheme(){const dark=themePreference==='dark'||themePreference==='system'&&systemTheme.matches;document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.style.colorScheme=dark?'dark':'light';document.querySelector('meta[name="theme-color"]').content=dark?'#121b17':'#f6f7f8';syncThemeControls()}
 function setTheme(v){themePreference=v;localStorage.setItem('mylist-theme',v);applyTheme()}systemTheme.addEventListener('change',applyTheme);applyTheme();
 function toast(t,compact=false){$('toast').classList.toggle('compact',compact);$('toast').textContent=t;$('toast').style.display='block';clearTimeout(window.tt);window.tt=setTimeout(()=>$('toast').style.display='none',5000)}
 function status(t){$('syncStatus').querySelector('small').textContent=t;$('syncStatus').className='sync-status '+(!navigator.onLine?'offline':!synced?'saving':'')}
@@ -36,12 +36,14 @@ function dismissKeyboard(container=document){
 }
 function openModal(html,submit){const save=form.querySelector('.actions .primary');save.textContent='Salvează';save.disabled=false;save.classList.remove('danger-confirm');form.querySelector('.actions').style.display=submit?'flex':'none';$('modalBody').innerHTML='<button type="button" class="modal-close" aria-label="Închide" onclick="modal.close()">×</button>'+html;form.onsubmit=submit||((e)=>e.preventDefault());if(!modal.open){dismissKeyboard();modal.showModal()}}
 function closeModal(){modal.close()}
-async function action(op,p={}){
+async function action(op,p={},afterCommit=null){
  if(busy)throw Error('Așteaptă salvarea curentă');
  if(!navigator.onLine)throw Error('Fără conexiune. Modificarea nu a fost salvată.');
  busy=true;synced=false;status('Se salvează…');
  try{
   const r=await sb.rpc('mylist_action',{op,p});if(r.error)throw r.error;
+  // Visual feedback must never prevent reconciliation after a confirmed write.
+  if(afterCommit)try{await afterCommit()}catch{}
   try{await load(true)}catch(error){
    // The server already created the list. The next sync can recover the display.
    if(op!=='create')throw error;
@@ -94,9 +96,10 @@ function render(){reorderGesture?.cancel();if(passwordMode)return;
  document.querySelectorAll('#listScopes button').forEach(b=>b.classList.toggle('active',b.dataset.scope===scope));
  const l=current();$('listTitle').textContent=l?.name||'Nicio listă activă';$('listSubtitle').textContent='';$('listVisibility').innerHTML=l?listVisibilityIcon(l):'';
  $('syncStatus').style.display=l?'':'none';document.querySelector('.panel-head .list-menu').style.display=l?'':'none';document.querySelector('.add').style.display=l?'flex':'none';$('filters').innerHTML='';
- const rows=l?listItems(l.id):[];const ordered=[...rows.filter(i=>!i.done),...(hideDone?[]:rows.filter(i=>i.done))];
- $('items').innerHTML=ordered.map(i=>{const author=authorDots(i,l);return `<div class="item ${i.done?'done':''}" data-id="${i.id}" ${i.done?`onpointerdown="startPurchasedSwipe(event,'${i.id}')"`:''}>${i.done?`<button type="button" class="item-delete" aria-label="Șterge ${esc(i.name)} din listă" title="Șterge produsul cumpărat" onclick="removeBoughtItem('${i.id}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg></button>`:`<button class="drag-handle${author?' author-dots avatar-'+avatarColor(author.color):''}" ${author?.alias?`title="Adăugat de ${esc(author.alias)}"`:''} aria-label="Mută ${esc(i.name)}${author?.alias?' · Adăugat de '+esc(author.alias):''}"  onpointerdown="startReorder(event,'${i.id}')" onkeydown="reorderKey(event,'${i.id}')">${'<i></i>'.repeat(6)}</button>`}<button class="check ${i.done?'done':''}" aria-label="${i.done?'Debifează':'Cumpărat'} ${esc(i.name)}" onclick="toggleItem('${i.id}')">${i.done?'✓':''}</button><div class="item-info" role="button" tabindex="0" onclick="editItem('${i.id}')" onkeydown="if(event.key==='Enter')editItem('${i.id}')"><b>${esc(i.name)}</b>${i.important?'<span class="priority">Important</span>':''}</div><button class="qty" aria-label="Modifică cantitatea pentru ${esc(i.name)}" onclick="editItem('${i.id}',true)">${formatQty(i)}</button></div>`}).join('')||'<div class="empty">Niciun produs aici, deocamdată.</div>';
- const n=rows.filter(i=>i.done).length;$('progressText').innerHTML=rows.length?`<span class="live-progress"><i style="width:${n/rows.length*100}%"></i></span><span>${n} din ${rows.length} cumpărate</span>`:'';status(synced?'Sincronizat':'Se conectează…');startPresence();
+ const rows=l?listItems(l.id):[],todo=rows.filter(i=>!i.done),bought=rows.filter(i=>i.done);
+ const itemMarkup=i=>{const author=authorDots(i,l);return `<div class="item ${i.done?'done':''}" data-id="${i.id}" ${i.done?`onpointerdown="startPurchasedSwipe(event,'${i.id}')"`:''}>${i.done?`<button type="button" class="item-delete" aria-label="Șterge ${esc(i.name)} din listă" title="Șterge produsul cumpărat" onclick="removeBoughtItem('${i.id}')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg></button>`:`<button class="drag-handle${author?' author-dots avatar-'+avatarColor(author.color):''}" ${author?.alias?`title="Adăugat de ${esc(author.alias)}"`:''} aria-label="Mută ${esc(i.name)}${author?.alias?' · Adăugat de '+esc(author.alias):''}"  onpointerdown="startReorder(event,'${i.id}')" onkeydown="reorderKey(event,'${i.id}')">${'<i></i>'.repeat(6)}</button>`}<button class="check ${i.done?'done':''}" aria-label="${i.done?'Debifează':'Cumpărat'} ${esc(i.name)}" onclick="toggleItem('${i.id}')">${i.done?'✓':''}</button><div class="item-info" role="button" tabindex="0" onclick="editItem('${i.id}')" onkeydown="if(event.key==='Enter')editItem('${i.id}')"><b>${esc(i.name)}</b>${i.important?'<span class="priority">Important</span>':''}</div><button class="qty" aria-label="Modifică cantitatea pentru ${esc(i.name)}" onclick="editItem('${i.id}',true)">${formatQty(i)}</button></div>`};
+ $('items').innerHTML=rows.length?`<div class="purchase-group-title">De cumpărat <span>${todo.length}</span></div>${todo.map(itemMarkup).join('')}<div class="purchase-group-title purchased">Produse cumpărate <button type="button" aria-expanded="${!hideDone}" onclick="hideDone=!hideDone;render()">${hideDone?'Arată':'Ascunde'} · ${bought.length}</button></div>${hideDone?'':bought.map(itemMarkup).join('')}`:'<div class="empty">Niciun produs aici, deocamdată.</div>';
+ const n=bought.length;$('progressText').innerHTML=rows.length?`<span class="live-progress"><i style="width:${n/rows.length*100}%"></i></span><span>${n} din ${rows.length} cumpărate</span>`:'';status(synced?'Sincronizat':'Se conectează…');startPresence();
 }
 function formatQty(i){return esc(Number(i.quantity).toLocaleString('ro-RO')+' '+i.unit)}
 function readQuantity(input){
@@ -119,7 +122,43 @@ async function addItems(e){
   $('quick').value='';$('quickAmount').value='1';$('quickUnit').value='buc.';dismissKeyboard($('quick').form);
  }catch(e){handleError(e)}
 }
-async function toggleItem(id){const i=items.find(x=>x.id===id);if(!i)return;try{await action('edit',{list_id:i.list_id,id,done:!i.done});if(lists.find(l=>l.id===i.list_id)?.completed_at)toast('Lista este completă · mutată în Istoric')}catch(e){handleError(e)}}
+function purchaseRow(id){return Array.from($('items').querySelectorAll('.item')).find(row=>row.dataset.id===id)}
+async function toggleItem(id){
+ const i=items.find(x=>x.id===id);if(!i||busy)return;
+ const uid=user?.id,listId=i.list_id,done=!i.done;
+ const isVisible=()=>user?.id===uid&&view==='lists'&&selected===listId&&!passwordMode;
+ let leaving=null,animation=null;
+ try{
+  await action('edit',{list_id:listId,id,done},async()=>{
+   if(!isVisible()||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+   const row=purchaseRow(id);
+   if(!row||row.classList.contains('done')===done||typeof row.animate!=='function')return;
+   leaving=row;
+   const height=row.getBoundingClientRect().height,style=getComputedStyle(row);
+   row.classList.add('completing');
+   const check=row.querySelector('.check');check.textContent=done?'✓':'';check.disabled=true;
+   const initial={height:height+'px',minHeight:'0px',paddingTop:style.paddingTop,paddingBottom:style.paddingBottom,borderBottomWidth:style.borderBottomWidth};
+   animation=row.animate([
+    {...initial,opacity:1,transform:'translateX(0) scale(1)'},
+    {...initial,opacity:.7,transform:'translateX(10px) scale(.99)',offset:.36},
+    {height:'0px',minHeight:'0px',paddingTop:'0px',paddingBottom:'0px',borderBottomWidth:'0px',opacity:0,transform:'translateX(26px) scale(.96)'}
+   ],{duration:420,easing:'cubic-bezier(.22,.75,.22,1)',fill:'forwards'});
+   // A detached row, suspended tab or cancelled animation cannot block synchronization.
+   let timer;try{await Promise.race([animation.finished,new Promise(resolve=>{timer=setTimeout(resolve,480)})])}catch{}finally{clearTimeout(timer)}
+  });
+  if(user?.id!==uid)return;
+  if(lists.find(l=>l.id===listId)?.completed_at)toast('Lista este completă · mutată în Istoric');
+  else if(isVisible()&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+   const row=purchaseRow(id);
+   if(row&&row.classList.contains('done')===done&&typeof row.animate==='function'){
+    row.animate([{opacity:0,transform:'translateY(-9px) scale(.98)'},{opacity:1,transform:'none'}],{duration:300,easing:'cubic-bezier(.22,.75,.22,1)'});
+   }
+  }
+ }catch(e){handleError(e)}
+ finally{
+  if(leaving?.isConnected){animation?.cancel();leaving.classList.remove('completing');const check=leaving.querySelector('.check');if(check){check.disabled=false;check.textContent=i.done?'✓':''}}
+ }
+}
 const presets=[['ATAC by Auchan','atac'],['Lidl','lidl'],['Kaufland','kaufland'],['PENNY','penny'],['La Doi Pași','doi'],['Piață','market'],['Drumeție','hike']];
 for(const [label,value] of presets)newListStore.add(new Option(label,value));
 newListStore.addEventListener('change',()=>{
@@ -394,7 +433,7 @@ sb.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){pass
 function listIcon(l){const name=l.name.toLowerCase();const key=l.store||(/lidl/.test(name)?'lidl':/kaufl/.test(name)?'kaufland':/penny/.test(name)?'penny':/atac|auchan/.test(name)?'atac':/doi pa|2 pa/.test(name)?'doi':/pia/.test(name)?'market':/drume/.test(name)?'hike':'custom');const marks={atac:'ATAC',lidl:'LIDL',kaufland:'K',penny:'PENNY',doi:'La Doi<br>Pași',market:'<svg viewBox="0 0 24 24"><path d="M3 10h18l-2-6H5zM5 10v10h14V10M9 20v-6h6v6M3 10c0 3 3 3 4 0 1 3 4 3 5 0 1 3 4 3 5 0 1 3 4 3 4 0"/></svg>',hike:'<svg viewBox="0 0 24 24"><path d="m2 20 7-15 4 8 3-5 6 12zM7 10l2 2 2-2M13 14l3 2 2-2"/></svg>'};return `<span class="store-mark mark-${key}">${marks[key]||esc(l.name.trim().charAt(0).toLocaleUpperCase('ro'))}</span>`}
 let refreshing=false,pullStart=null,pullDistance=0,pullTracking=false;
 
-const APP_VERSION='2.4.10';
+const APP_VERSION='2.4.11';
 function newerAppVersion(version){if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;const a=version.split('.').map(Number),b=APP_VERSION.split('.').map(Number);for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}
 function restoreRefreshState(){try{const raw=sessionStorage.getItem('mylist-refresh-state');sessionStorage.removeItem('mylist-refresh-state');if(!raw)return;const state=JSON.parse(raw);if(state.userId!==user.id||Date.now()-state.savedAt>120000)return;if(['lists','add-list','history','settings'].includes(state.view))view=state.view;if(typeof state.selected==='string')selected=state.selected;hideDone=!!state.hideDone}catch{}}
 let latestVersion=null,versionRequest=null,lastVersionCheck=0,versionStatus='Se verifică versiunea…';
