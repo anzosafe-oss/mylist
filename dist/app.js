@@ -26,7 +26,7 @@ function syncThemeControls(){
  $('theme-mode').textContent=light?'Light':'Dark';
  $('theme-system').checked=themePreference==='system';
 }
-function applyTheme(){const dark=themePreference==='dark'||themePreference==='system'&&systemTheme.matches;document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.style.colorScheme=dark?'dark':'light';document.querySelector('meta[name="theme-color"]').content=dark?'#121b17':'#f6f7f8';syncThemeControls()}
+function applyTheme(){const dark=themePreference==='dark'||themePreference==='system'&&systemTheme.matches;const theme=dark?'dark':'light';if(typeof window.mylistApplySurfaceTheme==='function')window.mylistApplySurfaceTheme(theme);else{const root=document.documentElement,color=dark?'#121b17':'#f6f7f8';document.querySelector('meta[name="theme-color"]')?.setAttribute('content',color);root.style.backgroundColor=color;root.style.colorScheme=theme;root.dataset.theme=theme}syncThemeControls()}
 function setTheme(v){themePreference=v;localStorage.setItem('mylist-theme',v);applyTheme()}systemTheme.addEventListener('change',applyTheme);applyTheme();
 function toast(t,compact=false){$('toast').classList.toggle('compact',compact);$('toast').textContent=t;$('toast').style.display='block';clearTimeout(window.tt);window.tt=setTimeout(()=>$('toast').style.display='none',5000)}
 function status(t){$('syncStatus').querySelector('small').textContent=t;$('syncStatus').className='sync-status '+(!navigator.onLine?'offline':!synced?'saving':'')}
@@ -433,7 +433,7 @@ sb.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){pass
 function listIcon(l){const name=l.name.toLowerCase();const key=l.store||(/lidl/.test(name)?'lidl':/kaufl/.test(name)?'kaufland':/penny/.test(name)?'penny':/atac|auchan/.test(name)?'atac':/doi pa|2 pa/.test(name)?'doi':/pia/.test(name)?'market':/drume/.test(name)?'hike':'custom');const marks={atac:'ATAC',lidl:'LIDL',kaufland:'K',penny:'PENNY',doi:'La Doi<br>Pași',market:'<svg viewBox="0 0 24 24"><path d="M3 10h18l-2-6H5zM5 10v10h14V10M9 20v-6h6v6M3 10c0 3 3 3 4 0 1 3 4 3 5 0 1 3 4 3 5 0 1 3 4 3 4 0"/></svg>',hike:'<svg viewBox="0 0 24 24"><path d="m2 20 7-15 4 8 3-5 6 12zM7 10l2 2 2-2M13 14l3 2 2-2"/></svg>'};return `<span class="store-mark mark-${key}">${marks[key]||esc(l.name.trim().charAt(0).toLocaleUpperCase('ro'))}</span>`}
 let refreshing=false,pullStart=null,pullDistance=0,pullTracking=false;
 
-const APP_VERSION='2.4.14';
+const APP_VERSION='2.4.15';
 function newerAppVersion(version){if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;const a=version.split('.').map(Number),b=APP_VERSION.split('.').map(Number);for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}
 function restoreRefreshState(){try{const raw=sessionStorage.getItem('mylist-refresh-state');sessionStorage.removeItem('mylist-refresh-state');if(!raw)return;const state=JSON.parse(raw);if(state.userId!==user.id||Date.now()-state.savedAt>120000)return;if(['lists','add-list','history','settings'].includes(state.view))view=state.view;if(typeof state.selected==='string')selected=state.selected;hideDone=!!state.hideDone}catch{}}
 let latestVersion=null,versionRequest=null,lastVersionCheck=0,versionStatus='Se verifică versiunea…';
