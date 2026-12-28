@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,
 const cap=s=>s?s.charAt(0).toLocaleUpperCase('ro')+s.slice(1):s;
 let profiles=[],profileDraft=null,profileSaving=false,presencePaint=null;
 let families=[],invitations=[],reorderGesture=null;
-let user=null,accounts=[],lists=[],members=[],items=[],selected=null,view='lists',scope='all',busy=false,fetching=false,hideDone=false,synced=false,channel=null,poll=null;
+let user=null,accounts=[],lists=[],members=[],items=[],selected=null,view='home',scope='all',busy=false,fetching=false,hideDone=false,synced=false,channel=null,poll=null;
 const current=()=>lists.find(l=>l.id===selected),active=()=>lists.filter(l=>!l.completed_at),mine=l=>l.owner_id===user?.id,shared=l=>members.some(m=>m.list_id===l.id),listItems=id=>items.filter(i=>i.list_id===id).sort((a,b)=>a.position-b.position||a.id.localeCompare(b.id)),me=()=>accounts.find(a=>a.user_id===user?.id);
 const modal=$('modal'),form=$('modalForm');
 const shell=document.querySelector('.shell');
@@ -26,7 +26,7 @@ function syncThemeControls(){
  $('theme-mode').textContent=light?'Light':'Dark';
  $('theme-system').checked=themePreference==='system';
 }
-function applyTheme(){const dark=themePreference==='dark'||themePreference==='system'&&systemTheme.matches;const theme=dark?'dark':'light';if(typeof window.mylistApplySurfaceTheme==='function')window.mylistApplySurfaceTheme(theme);else{const root=document.documentElement,color=dark?'#121b17':'#f6f7f8';document.querySelector('meta[name="theme-color"]')?.setAttribute('content',color);root.style.backgroundColor=color;root.style.colorScheme=theme;root.dataset.theme=theme}syncThemeControls()}
+function applyTheme(){const dark=themePreference==='dark'||themePreference==='system'&&systemTheme.matches;const theme=dark?'dark':'light';if(typeof window.mylistApplySurfaceTheme==='function')window.mylistApplySurfaceTheme(theme);else{const root=document.documentElement,color=dark?'#101c19':'#f1f6f4';document.querySelector('meta[name="theme-color"]')?.setAttribute('content',color);root.style.backgroundColor=color;root.style.colorScheme=theme;root.dataset.theme=theme}syncThemeControls()}
 function setTheme(v){themePreference=v;localStorage.setItem('mylist-theme',v);applyTheme()}systemTheme.addEventListener('change',applyTheme);applyTheme();
 function toast(t,compact=false){$('toast').classList.toggle('compact',compact);$('toast').textContent=t;$('toast').style.display='block';clearTimeout(window.tt);window.tt=setTimeout(()=>$('toast').style.display='none',5000)}
 function status(t){$('syncStatus').querySelector('small').textContent=t;$('syncStatus').className='sync-status '+(!navigator.onLine?'offline':!synced?'saving':'')}
@@ -62,9 +62,9 @@ async function login(e){e.preventDefault();const b=e.target.querySelector('butto
 async function startSession(session){if(!session){MyListPush.clear();passwordMode=false;$('passwordPanel').hidden=true;user=null;lists=[];items=[];members=[];accounts=[];profiles=[];profileDraft=null;clearInterval(poll);if(channel){sb.removeChannel(channel);channel=null}authScreen();return}user=session.user;restoreRefreshState();try{const r=await sb.rpc('mylist_action',{op:'accept',p:{}});if(r.error)throw r.error;$('loginPanel').hidden=true;$('main').hidden=false;await load(true);clearInterval(poll);poll=setInterval(()=>{if(document.visibilityState==='visible'&&!busy)load()},3000);startPresence();MyListPush.init();checkVersion();if(passwordSetupRequired||!ownProfile().alias?.trim())showPasswordSetup()}catch(e){authScreen(e.message||'Acces indisponibil')}}
 async function logout(){await MyListPush.logout();passwordSetupRequired=false;try{sessionStorage.removeItem('mylist-password-setup')}catch{}await sb.auth.signOut({scope:'local'});await startSession(null)}
 function setView(v){
- const enteringAddList=v==='add-list'&&view!==v;
+ const enteringAddList=v==='add-list'&&view!==v,enteringHome=v==='home'&&view!==v;
  view=v;render();
- if(enteringAddList)contentScroller().scrollTop=0;
+ if(enteringAddList||enteringHome)contentScroller().scrollTop=0;
  if(v==='settings')MyListPush.refresh();
 }
 function selectList(id){selected=id;view='lists';render();startPresence()}
@@ -82,11 +82,13 @@ function render(){reorderGesture?.cancel();if(passwordMode)return;
  });
  bottomNavSelection.hidden=activeNavIndex<0;
  bottomNav.style.setProperty('--nav-active-index',activeNavIndex);
+ $('homePanel').hidden=view!=='home';
  $('settingsPanel').hidden=view!=='settings';
  addListPanel.hidden=view!=='add-list';
  $('cards').style.display=view==='lists'?'flex':'none';
  document.querySelector('.add').style.display=view==='lists'&&active().length?'flex':'none';
- document.querySelector('.workspace').hidden=view==='settings'||view==='add-list';
+ document.querySelector('.workspace').hidden=view==='home'||view==='settings'||view==='add-list';
+ if(view==='home'){renderHome();startPresence();return}
  if(view==='settings'){renderSettings();startPresence();return}
  if(view==='add-list'){renderActiveListRows();startPresence();return}
  if(view==='history'){renderHistory();MyListPush.revealArchive();startPresence();return}
@@ -101,6 +103,23 @@ function render(){reorderGesture?.cancel();if(passwordMode)return;
  $('items').innerHTML=rows.length?`<div class="purchase-group-title">De cumpărat <span>${todo.length}</span></div>${todo.map(itemMarkup).join('')}<div class="purchase-group-title purchased">Produse cumpărate <button type="button" aria-expanded="${!hideDone}" onclick="hideDone=!hideDone;render()">${hideDone?'Arată':'Ascunde'} · ${bought.length}</button></div>${hideDone?'':bought.map(itemMarkup).join('')}`:'<div class="empty">Niciun produs aici, deocamdată.</div>';
  const n=bought.length;$('progressText').innerHTML=rows.length?`<span class="live-progress"><i style="width:${n/rows.length*100}%"></i></span><span>${n} din ${rows.length} cumpărate</span>`:'';status(synced?'Sincronizat':'Se conectează…');startPresence();
 }
+/* Home is a read-only projection of the same authorized list and item state. */
+function renderHome(){
+ const shown=active(),stats=shown.map(list=>{const rows=listItems(list.id);const done=rows.filter(i=>i.done).length;return {list,total:rows.length,done}});
+ const total=stats.reduce((n,x)=>n+x.total,0),done=stats.reduce((n,x)=>n+x.done,0),remaining=total-done;
+ const pct=total?Math.round(done/total*100):0;
+ const name=ownProfile().alias?.trim(),greeting=name?'Bună, '+esc(name)+'!':'Bună!';
+ const bar=n=>'<span class="home-progress" aria-hidden="true"><i style="width:'+n+'%"></i></span>';
+ $('homePanel').innerHTML=`<div class="home-hero"><div class="home-hero-top"><div><small>Cumpărături în familie</small><h1>${greeting}</h1><p>${remaining} ${remaining===1?'produs rămas':'produse rămase'} de cumpărat</p></div><div class="home-total"><strong>${done}/${total}</strong><small>cumpărate</small></div></div><div class="home-hero-bottom">${bar(pct)}<small>${pct}%</small></div></div>
+ <div class="home-lists"><div class="home-heading"><h2>Listele mele</h2><button class="home-new" type="button" onclick="newList()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg> Listă nouă</button></div><div class="home-grid">${stats.map(({list,total,done})=>`<button class="home-list-card" type="button" data-home-list="${esc(list.id)}" aria-label="${esc(list.name)} · ${shared(list)?'Listă partajată':'Listă personală'} · ${total-done} de cumpărat"><span class="home-card-top"><span class="store-icon" aria-hidden="true">${listIcon(list)}</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span><span class="home-name">${esc(list.name)}</span><span class="home-card-meta">${listVisibilityIcon(list)}<span>${total-done} de cumpărat</span></span>${bar(total?done/total*100:0)}</button>`).join('')||'<p class="home-empty">Nu ai liste active.</p>'}</div></div>`;
+}
+$('homePanel').addEventListener('click',event=>{
+ const button=event.target.closest('button[data-home-list]');
+ if(!button||!active().some(l=>l.id===button.dataset.homeList))return;
+ selectList(button.dataset.homeList);
+ contentScroller().scrollTop=0;
+ $('listTitle').focus({preventScroll:true});
+});
 function formatQty(i){return esc(Number(i.quantity).toLocaleString('ro-RO')+' '+i.unit)}
 function readQuantity(input){
  const value=input.value.trim();
@@ -433,9 +452,9 @@ sb.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'){pass
 function listIcon(l){const name=l.name.toLowerCase();const key=l.store||(/lidl/.test(name)?'lidl':/kaufl/.test(name)?'kaufland':/penny/.test(name)?'penny':/atac|auchan/.test(name)?'atac':/doi pa|2 pa/.test(name)?'doi':/pia/.test(name)?'market':/drume/.test(name)?'hike':'custom');const marks={atac:'ATAC',lidl:'LIDL',kaufland:'K',penny:'PENNY',doi:'La Doi<br>Pași',market:'<svg viewBox="0 0 24 24"><path d="M3 10h18l-2-6H5zM5 10v10h14V10M9 20v-6h6v6M3 10c0 3 3 3 4 0 1 3 4 3 5 0 1 3 4 3 5 0 1 3 4 3 4 0"/></svg>',hike:'<svg viewBox="0 0 24 24"><path d="m2 20 7-15 4 8 3-5 6 12zM7 10l2 2 2-2M13 14l3 2 2-2"/></svg>'};return `<span class="store-mark mark-${key}">${marks[key]||esc(l.name.trim().charAt(0).toLocaleUpperCase('ro'))}</span>`}
 let refreshing=false,pullStart=null,pullDistance=0,pullTracking=false;
 
-const APP_VERSION='2.4.16';
+const APP_VERSION='2.5.0';
 function newerAppVersion(version){if(!/^\d+\.\d+\.\d+$/.test(version||''))return false;const a=version.split('.').map(Number),b=APP_VERSION.split('.').map(Number);for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}
-function restoreRefreshState(){try{const raw=sessionStorage.getItem('mylist-refresh-state');sessionStorage.removeItem('mylist-refresh-state');if(!raw)return;const state=JSON.parse(raw);if(state.userId!==user.id||Date.now()-state.savedAt>120000)return;if(['lists','add-list','history','settings'].includes(state.view))view=state.view;if(typeof state.selected==='string')selected=state.selected;hideDone=!!state.hideDone}catch{}}
+function restoreRefreshState(){try{const raw=sessionStorage.getItem('mylist-refresh-state');sessionStorage.removeItem('mylist-refresh-state');if(!raw)return;const state=JSON.parse(raw);if(state.userId!==user.id||Date.now()-state.savedAt>120000)return;if(['home','lists','add-list','history','settings'].includes(state.view))view=state.view;if(typeof state.selected==='string')selected=state.selected;hideDone=!!state.hideDone}catch{}}
 let latestVersion=null,versionRequest=null,lastVersionCheck=0,versionStatus='Se verifică versiunea…';
 function showVersion(message){
  versionStatus=message;
